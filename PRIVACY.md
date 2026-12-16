@@ -1,0 +1,16 @@
+# Privacy
+
+**Today:** Tasklumen is in development. The code in this repository sends nothing and stores nothing.
+
+These rules apply to every release:
+
+- **No account, no ads, no usage statistics.**
+- **What the app sees stays on your PC.** Names of processes, files and windows are never sent anywhere.
+- **History** is a file in your user folder, or next to the program in the portable version. It is kept for
+  30 days unless you choose otherwise, and you can turn it off or delete it.
+- **Update check:** the app asks GitHub for the newest version. GitHub sees your IP address, as with any
+  download. You can turn the check off.
+- **Crash reports** are sent only after you agree, each time or always. They contain the version, the
+  version of Windows and the place in the code, and no names of processes, files or users.
+
+If a release ever needs something else, this file changes first and the changelog says so.
