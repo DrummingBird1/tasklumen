@@ -14,6 +14,9 @@ updates:
     ignore:
       # These move together with the patches in vendor/, by hand.
       - dependency-name: "gpui*"
+      # The graphics library still uses 0.12. A second version would only make the app larger.
+      - dependency-name: "parking_lot"
+        versions: [">= 0.13"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
