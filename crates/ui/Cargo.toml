@@ -1,0 +1,27 @@
+[package]
+name = "tasklumen-ui"
+description = "The windows of Tasklumen"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[features]
+default = ["fast"]
+# The drawing library: `fast` in the Windows app, `web` in the demo for browsers.
+fast = ["gpui-kit/gpui-fast"]
+web = ["gpui-kit/gpui-pre"]
+
+[dependencies]
+gpui-kit.workspace = true
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

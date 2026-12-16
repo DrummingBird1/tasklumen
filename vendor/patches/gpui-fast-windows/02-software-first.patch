@@ -1,0 +1,24 @@
+--- a/src/platform.rs
++++ b/src/platform.rs
+@@ -420,6 +420,9 @@
+ 
+     fn attach_gpu(&self) -> Result<()> {
+         let graphics = GraphicsSession::new(self.disable_direct_composition)?;
++        // Hardware devices become ready while the frame thread may be asleep.
++        let wake = crate::fast::frame_schedule::frame_wake(&self.inner.state.draw_coordinator);
++        graphics.on_hardware_ready(Box::new(move || wake.request()));
+         let platform_window: SafeHwnd = self.handle.into();
+         let validation_number = WPARAM(self.inner.validation_number);
+         let fast_device = crate::fast::frame_schedule::WatchedDevice::new(&graphics);
+@@ -440,7 +443,10 @@
+             }
+             #[cfg(test)]
+             crate::fast::native_tests::recovery_locked();
+-            std::thread::sleep(std::time::Duration::from_millis(200));
++            // Only a driver that just crashed needs time to settle.
++            if !recovered.is_upgrade() {
++                std::thread::sleep(std::time::Duration::from_millis(200));
++            }
+             unsafe {
+                 SendMessageW(
+                     platform_window.as_raw(),

@@ -1,0 +1,63 @@
+[workspace]
+resolver = "3"
+members = ["apps/*", "crates/*", "vendor/tests"]
+exclude = ["vendor/gpui-fast-d3d11", "vendor/gpui-fast-windows"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/DrummingBird1/tasklumen"
+
+[workspace.dependencies]
+tasklumen-ui = { path = "crates/ui" }
+
+anyhow = "1.0.100"
+gpui-fast-d3d11 = "=0.1.23"
+gpui-kit = { version = "=1.0.0", default-features = false, features = ["component", "assets"] }
+log = "0.4.28"
+parking_lot = "0.12.5"
+serde = "1.0.228"
+serde_json = "1.0.145"
+windows = "0.101"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+undocumented_unsafe_blocks = "deny"
+unimplemented = "deny"
+
+# The app and the command line. A panicking data collector must not end the program.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+strip = "symbols"
+
+# The optional service and the other programs that run with administrator rights.
+[profile.release-privileged]
+inherits = "release"
+panic = "abort"
+
+# Optimized, but fast to build: for CI and for measuring during development.
+[profile.quick]
+inherits = "release"
+lto = false
+codegen-units = 16
+strip = "none"
+
+# GPUI is too slow without any optimization. What only runs during a build (macros, build scripts)
+# stays unoptimized.
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+# See vendor/README.md.
+[patch.crates-io]
+gpui-fast-d3d11 = { path = "vendor/gpui-fast-d3d11" }
+gpui-fast-windows = { path = "vendor/gpui-fast-windows" }

@@ -1,0 +1,44 @@
+name: Bug report
+description: Something does not work, or a value or an explanation is wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting this. Issues are public: remove names of files, programs and people that you do not want to share, also from screenshots.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: If a sentence or a number was wrong, copy it here and say what Task Manager shows.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it ourselves?
+      placeholder: |
+        1. Open ...
+        2. Click ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Tasklumen
+      placeholder: 0.1.0, or a commit
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Version of Windows
+      description: Press Win+R and type winver.
+      placeholder: Windows 11 25H2, build 26200.1234, x64
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Processor and graphics card
+      description: Needed for wrong values, drawing problems and slow starts.
