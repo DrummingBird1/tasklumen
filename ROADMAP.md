@@ -23,7 +23,9 @@ roadmap: there is no separate project board.
 5. **Optional service** for data that needs administrator rights, the replacement of Ctrl+Shift+Esc, and
    the installer. The service and the replacement are off until you turn them on.
 6. **Languages and accessibility.** Nine languages, keyboard, screen reader.
-7. **Public beta**, with signed updates, then 1.0 with winget and Scoop.
+7. **Public beta**, also through Scoop. Updates are signed with our own key. The programs have no code
+   signature yet, so Windows will warn at the first start.
+8. **1.0**, then winget and a code signature.
 
 ## Release gates
 
