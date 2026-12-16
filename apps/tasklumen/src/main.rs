@@ -1,5 +1,6 @@
 //! Tasklumen, the app with the window.
-#![cfg_attr(windows, windows_subsystem = "windows")]
+// Not for the unit tests: a program without a console shows no results in one.
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 
 #[cfg(windows)]
 mod app;

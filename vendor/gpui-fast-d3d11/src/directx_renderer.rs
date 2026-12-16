@@ -485,7 +485,10 @@ impl D3D11Renderer {
             .devices
             .as_ref()
             .is_some_and(|devices| unsafe { devices.device.GetDeviceRemovedReason() }.is_ok());
+        // Without a composition there is nothing to keep, and the old swap chain has to go first:
+        // Windows allows only one of these per window.
         let keep = healthy
+            && self.direct_composition.is_some()
             && !crate::switches::rebuild_composition()
             && crate::fast::composition::is_plain(self);
         // Before anything is released: if the new device fails here, the window goes on with the

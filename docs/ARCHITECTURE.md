@@ -65,11 +65,12 @@ The goal is real data on the screen within 0.5 s, also when the PC is busy.
    simulated failure) and tries the driver again after 2 s, 15 s and 2 min. Not covered is a driver that
    crashes: part of it runs inside the app and takes it along.
 
-On one test PC (20 logical processors, NVIDIA card, about 65% busy) the window, still without data, showed
-its first frame after a median of 0.12 to 0.13 s, against 0.48 to 0.68 s with the driver first: three
-rounds of six starts each, in turn. Loading the driver at the same time as the first frame was tested in a
-prototype: it delayed that frame to a median of 256 ms, because Windows lets only one thread load libraries
-at a time.
+On one test PC (20 logical processors, NVIDIA card) the window, still without data, shows its first frame
+after 0.15 s while the PC is 45% to 75% busy, and after 0.28 s (slowest 0.54 s) while every processor is in
+use; each figure is the median of ten starts. In a direct comparison at about 65% load it took 0.12 to
+0.13 s, against 0.48 to 0.68 s with the driver first: three rounds of six starts each, in turn. Loading the
+driver at the same time as the first frame was tested in a prototype: it delayed that frame to a median of
+256 ms, because Windows lets only one thread load libraries at a time.
 
 Two patched crates make this possible: [vendor/README.md](../vendor/README.md).
 

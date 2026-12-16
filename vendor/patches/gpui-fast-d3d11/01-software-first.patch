@@ -181,7 +181,7 @@
          result.ok().context("Presenting swap chain failed")
      }
  
-@@ -425,7 +454,44 @@
+@@ -425,7 +454,47 @@
          })
      }
  
@@ -216,7 +216,10 @@
 +            .devices
 +            .as_ref()
 +            .is_some_and(|devices| unsafe { devices.device.GetDeviceRemovedReason() }.is_ok());
++        // Without a composition there is nothing to keep, and the old swap chain has to go first:
++        // Windows allows only one of these per window.
 +        let keep = healthy
++            && self.direct_composition.is_some()
 +            && !crate::switches::rebuild_composition()
 +            && crate::fast::composition::is_plain(self);
 +        // Before anything is released: if the new device fails here, the window goes on with the
@@ -226,7 +229,7 @@
          crate::fast::layers::release_tiles(self);
          crate::fast::composition::release(self);
          let target = self.target;
-@@ -453,23 +519,22 @@
+@@ -453,23 +522,22 @@
              self.devices.take();
          }
  
@@ -259,7 +262,7 @@
  
          self.atlas
              .handle_device_lost(&devices.device, &devices.device_context);
-@@ -487,6 +552,8 @@
+@@ -487,6 +555,8 @@
          self.direct_composition = direct_composition;
          crate::fast::composition::recreate(self)?;
          self.skip_draws = true;
@@ -268,7 +271,7 @@
          Ok(())
      }
  
-@@ -1529,7 +1596,11 @@
+@@ -1529,7 +1599,11 @@
  
  #[inline]
  fn get_comp_device(dxgi_device: &IDXGIDevice) -> Result<IDCompositionDevice> {

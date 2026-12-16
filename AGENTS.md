@@ -28,7 +28,7 @@ Needs Windows, rustup, the C++ build tools and a Windows SDK (`fxc.exe`).
 | What | Command |
 |---|---|
 | Run the app | `cargo run --profile quick -p tasklumen` |
-| Format | `cargo fmt` (not `--all`, which would also format `vendor/`) |
+| Format | `cargo fmt`; if it changed a file in `vendor/`, run `bash vendor/check.sh --save` |
 | Lint | `cargo clippy --workspace --all-targets --features tasklumen/fault-switches --locked -- -D warnings` |
 | Test, also starts that go wrong | `cargo test --workspace --features tasklumen/fault-switches --locked` |
 | Licenses and advisories | `cargo deny check` |
