@@ -1,0 +1,20 @@
+[package]
+name = "tasklumen-vendor-tests"
+description = "Tests for the software-first module of the patched graphics crate"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+anyhow.workspace = true
+log.workspace = true
+parking_lot.workspace = true
+
+[lints]
+workspace = true
