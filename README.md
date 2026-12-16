@@ -9,9 +9,8 @@
 > **In development.** There is no release yet, and the app does not show any data yet. The
 > [roadmap](ROADMAP.md) says what comes next.
 
-Task managers show numbers and leave the conclusion to you. Tasklumen starts with the conclusion: one
-plain sentence about what is slowing the PC down, the evidence for it, and what you can do. The numbers
-are one click away.
+Tasklumen starts with a conclusion: one plain sentence about what is slowing the PC down, the evidence
+for it, and what you can do. The numbers are one click away.
 
 ## What it will do
 
