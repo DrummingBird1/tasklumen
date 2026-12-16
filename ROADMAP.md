@@ -9,7 +9,7 @@ roadmap: there is no separate project board.
   browser
 - [x] Repository
 - [x] A first window, without data. If it cannot open, Windows Task Manager opens instead
-- [ ] Automated checks on x64 and ARM64
+- [x] Automated checks on x64 and ARM64
 
 ## Next
 
