@@ -20,7 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [actions, rust]
+        # Rust takes almost half an hour, so it runs on main and once a week.
+        language: ${{ github.event_name == 'pull_request' && fromJSON('["actions"]') || fromJSON('["actions", "rust"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
