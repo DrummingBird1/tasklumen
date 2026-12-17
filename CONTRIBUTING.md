@@ -2,8 +2,8 @@
 
 Thank you for helping. Bug reports, ideas, translations and code are all welcome.
 
-- **Questions and ideas:** [Discussions](https://github.com/DrummingBird1/tasklumen/discussions)
-- **Bugs:** [Issues](https://github.com/DrummingBird1/tasklumen/issues)
+- **Questions and ideas:** [Discussions](https://github.com/solvaris-studio/tasklumen/discussions)
+- **Bugs:** [Issues](https://github.com/solvaris-studio/tasklumen/issues)
 - **Security problems:** not in public, see [SECURITY.md](SECURITY.md)
 
 Please open an issue before you start on something large, so that the work is not wasted.

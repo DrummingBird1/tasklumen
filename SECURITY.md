@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Please do not open a public issue. Use the
-[private form](https://github.com/DrummingBird1/tasklumen/security/advisories/new) on GitHub. Only the
+[private form](https://github.com/solvaris-studio/tasklumen/security/advisories/new) on GitHub. Only the
 maintainers can read it.
 
 Say what is affected, how to reproduce it and what an attacker could do. You will get an answer within

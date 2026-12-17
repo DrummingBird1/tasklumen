@@ -60,7 +60,7 @@ representative at an online or offline event.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement through the
-[private form](https://github.com/DrummingBird1/tasklumen/security/advisories/new)
+[private form](https://github.com/solvaris-studio/tasklumen/security/advisories/new)
 of this repository. Please start it with "Code of Conduct". Only the maintainers
 can read it.
 All complaints will be reviewed and investigated promptly and fairly.

@@ -2,7 +2,7 @@
 
 **A task manager for Windows that tells you why your PC is slow.**
 
-[![CI](https://github.com/DrummingBird1/tasklumen/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DrummingBird1/tasklumen/actions/workflows/ci.yml)
+[![CI](https://github.com/solvaris-studio/tasklumen/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/solvaris-studio/tasklumen/actions/workflows/ci.yml)
 [![License: MIT or Apache-2.0](https://img.shields.io/badge/license-MIT%20or%20Apache--2.0-blue)](#license)
 ![Platform: Windows 10 and 11](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6)
 
