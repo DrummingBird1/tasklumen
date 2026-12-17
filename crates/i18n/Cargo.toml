@@ -1,0 +1,26 @@
+[package]
+name = "tasklumen-i18n"
+description = "The texts of Tasklumen, its numbers, and text that runs from right to left"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+fluent-bundle.workspace = true
+tasklumen-core.workspace = true
+unic-langid.workspace = true
+# A long name is cut between two characters as a person sees them, and never inside of one.
+unicode-segmentation.workspace = true
+
+[dev-dependencies]
+fluent-syntax.workspace = true
+unicode-bidi.workspace = true
+
+[lints]
+workspace = true

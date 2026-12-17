@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["apps/*", "crates/*", "vendor/tests"]
+members = ["apps/*", "crates/*", "vendor/tests", "xtask"]
 exclude = ["vendor/gpui-fast-d3d11", "vendor/gpui-fast-windows"]
 
 [workspace.package]
@@ -11,16 +11,35 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/DrummingBird1/tasklumen"
 
 [workspace.dependencies]
+tasklumen-core = { path = "crates/core" }
+tasklumen-history = { path = "crates/history" }
+tasklumen-i18n = { path = "crates/i18n" }
+tasklumen-probe = { path = "crates/probe" }
 tasklumen-ui = { path = "crates/ui" }
 
 anyhow = "1.0.100"
+arrayvec = "0.7.9"
+async-channel = "2.5.0"
+clap = { version = "4.6.10", default-features = false, features = ["std", "help", "usage", "error-context"] }
+fluent-bundle = "0.16.0"
+fluent-syntax = "0.12.0"
 gpui-fast-d3d11 = "=0.1.23"
 gpui-kit = { version = "=1.0.0", default-features = false, features = ["component", "assets"] }
 log = "0.4.28"
 parking_lot = "0.12.5"
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] }
 serde = "1.0.228"
 serde_json = "1.0.145"
+smallvec = "1.16.6"
+tempfile = "3.27.0"
+toml = { version = "1.2.3", default-features = false, features = ["std", "parse", "serde"] }
+unic-langid = "0.9.6"
+unicode-bidi = "0.3.18"
+unicode-segmentation = "1.14.0"
+unicode-width = "0.2.3"
 windows = "0.101"
+windows-registry = "0.101"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

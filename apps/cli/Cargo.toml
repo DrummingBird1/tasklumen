@@ -1,0 +1,43 @@
+[package]
+name = "tasklumen-cli"
+description = "The command line of Tasklumen"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "tl"
+path = "src/main.rs"
+
+# On other systems the program only says that it needs Windows.
+[target.'cfg(windows)'.dependencies]
+anyhow.workspace = true
+clap.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+tasklumen-core.workspace = true
+tasklumen-history.workspace = true
+tasklumen-i18n.workspace = true
+tasklumen-probe.workspace = true
+# Columns of a table line up in every script.
+unicode-width.workspace = true
+windows = { workspace = true, features = [
+  "Win32_Foundation",
+  "Win32_Globalization",
+  "Win32_Security",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Com",
+  "Win32_System_Console",
+  "Win32_System_IO",
+  "Win32_System_Memory",
+  "Win32_System_Pipes",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+] }
+
+[lints]
+workspace = true
