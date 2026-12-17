@@ -1,0 +1,1 @@
+{"format":1,"product":"tasklumen","channel":"stable","version":"1.4.0","epoch":1,"seq":7,"published":1790000000,"expires":1800000000,"artifacts":[{"target":"x64","kind":"installed","size":3,"sha256":"abababababababababababababababababababababababababababababababab"}],"revoked_keys":["0011223344556677"],"notes_url":"https://example.org/1.4.0"}

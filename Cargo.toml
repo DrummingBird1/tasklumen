@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["apps/*", "crates/*", "vendor/tests", "xtask"]
+members = ["apps/*", "crates/*", "tools/*", "vendor/tests", "xtask"]
 exclude = ["vendor/gpui-fast-d3d11", "vendor/gpui-fast-windows"]
 
 [workspace.package]
@@ -11,26 +11,35 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/solvaris-studio/tasklumen"
 
 [workspace.dependencies]
+tasklumen-build = { path = "tools/build" }
 tasklumen-core = { path = "crates/core" }
 tasklumen-history = { path = "crates/history" }
 tasklumen-i18n = { path = "crates/i18n" }
+tasklumen-ipc = { path = "crates/ipc" }
 tasklumen-probe = { path = "crates/probe" }
 tasklumen-ui = { path = "crates/ui" }
+tasklumen-update = { path = "crates/update" }
 
 anyhow = "1.0.100"
 arrayvec = "0.7.9"
 async-channel = "2.5.0"
+bitflags = "2.13.2"
 clap = { version = "4.6.10", default-features = false, features = ["std", "help", "usage", "error-context"] }
+ed25519-dalek = { version = "3.0.0", default-features = false, features = ["fast", "zeroize"] }
 fluent-bundle = "0.16.0"
 fluent-syntax = "0.12.0"
+getrandom = "0.4.4"
 gpui-fast-d3d11 = "=0.1.23"
 gpui-kit = { version = "=1.0.0", default-features = false, features = ["component", "assets"] }
 log = "0.4.28"
 parking_lot = "0.12.5"
+postcard = { version = "1.2.0", default-features = false, features = ["alloc"] }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] }
+semver = "1.0.28"
 serde = "1.0.228"
 serde_json = "1.0.145"
+sha2 = { version = "0.11.3", default-features = false }
 smallvec = "1.16.6"
 tempfile = "3.27.0"
 toml = { version = "1.2.3", default-features = false, features = ["std", "parse", "serde"] }

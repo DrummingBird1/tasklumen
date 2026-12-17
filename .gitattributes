@@ -5,6 +5,7 @@
 *.webp binary
 *.wasm binary
 *.db binary
+fuzz/corpus/** binary
 # Copies of published crates are compared byte by byte (vendor/check.sh).
 vendor/gpui-fast-d3d11/** -text linguist-vendored
 vendor/gpui-fast-windows/** -text linguist-vendored

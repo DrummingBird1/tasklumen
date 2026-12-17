@@ -1,0 +1,53 @@
+# All crates that the service is made of. It has the highest rights on a PC, so nothing gets in
+# because some other crate needs it: a new name here is a decision.
+#
+#     cargo deny --manifest-path apps/service/Cargo.toml --config apps/service/deny.toml check bans
+#
+# The file of the same name at the top of the repository still applies.
+
+[graph]
+targets = ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"]
+# Tests are not a part of it.
+exclude-dev = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+allow = [
+    "tasklumen-build",
+    "tasklumen-core",
+    "tasklumen-ipc",
+    "tasklumen-service",
+
+    # Calls to Windows.
+    "windows",
+    "windows-collections",
+    "windows-core",
+    "windows-future",
+    "windows-link",
+    "windows-numerics",
+    "windows-reference",
+    "windows-result",
+    "windows-strings",
+    "windows-threading",
+    "windows-time",
+
+    # The messages on the pipe.
+    "bitflags",
+    "cobs",
+    "postcard",
+    "serde",
+    "serde_core",
+    "thiserror",
+
+    # Only while it is built.
+    "proc-macro2",
+    "quote",
+    "serde_derive",
+    "syn",
+    "thiserror-impl",
+    "unicode-ident",
+    "windows-implement",
+    "windows-interface",
+]

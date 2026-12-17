@@ -1,0 +1,68 @@
+[package]
+name = "tasklumen-service"
+description = "The optional Windows service: what only an administrator may read or do"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[[bin]]
+name = "tasklumen-service"
+path = "src/main.rs"
+# Everything is in the library. A test program would get the application manifest too.
+test = false
+
+# cargo deny checks that nothing else gets in: see deny.toml in this folder.
+[target.'cfg(windows)'.dependencies]
+tasklumen-ipc.workspace = true
+windows = { workspace = true, features = [
+  "Wdk_Foundation",
+  "Wdk_System_SystemInformation",
+  "Wdk_System_Threading",
+  "Win32_Foundation",
+  "Win32_Networking_WinSock",
+  "Win32_Security",
+  "Win32_Security_Authorization",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Com",
+  "Win32_System_Diagnostics_Debug",
+  "Win32_System_Diagnostics_Etw",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_EventLog",
+  "Win32_System_IO",
+  "Win32_System_JobObjects",
+  "Win32_System_Kernel",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Memory",
+  "Win32_System_Ole",
+  "Win32_System_Performance",
+  "Win32_System_Pipes",
+  "Win32_System_ProcessStatus",
+  "Win32_System_Registry",
+  "Win32_System_RemoteDesktop",
+  "Win32_System_SecurityCenter",
+  "Win32_System_Services",
+  "Win32_System_SystemInformation",
+  "Win32_System_SystemServices",
+  "Win32_System_Threading",
+  "Win32_System_Time",
+  "Win32_System_Variant",
+  "Win32_System_WindowsProgramming",
+] }
+
+[build-dependencies]
+tasklumen-build.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tasklumen-build.workspace = true
+tasklumen-ipc = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

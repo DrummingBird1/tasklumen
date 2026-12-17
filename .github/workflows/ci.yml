@@ -30,6 +30,7 @@ jobs:
       - run: cargo fmt --check
 
   # The crates without Windows calls have to work elsewhere too: the browser demo will use them.
+  # So do the parts of `ipc` and `update` that read what other programs and the network send.
   portable:
     name: Portable crates
     runs-on: ubuntu-24.04
@@ -42,9 +43,12 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install
       - run: rustup target add wasm32-unknown-unknown
-      - run: cargo clippy -p tasklumen-core -p tasklumen-i18n -p tasklumen-vendor-tests --all-targets --locked -- -D warnings
-      - run: cargo test -p tasklumen-core -p tasklumen-i18n -p tasklumen-vendor-tests --locked
+      - run: cargo clippy -p tasklumen-core -p tasklumen-i18n -p tasklumen-ipc -p tasklumen-update -p tasklumen-vendor-tests --all-targets --locked -- -D warnings
+      - run: cargo test -p tasklumen-core -p tasklumen-i18n -p tasklumen-ipc -p tasklumen-update -p tasklumen-vendor-tests --locked
       - run: cargo check -p tasklumen-core -p tasklumen-i18n --target wasm32-unknown-unknown --locked
+      # The fuzz targets are a workspace of their own. The test runs each of them with its examples.
+      - run: cargo clippy --manifest-path fuzz/Cargo.toml --all-targets --locked -- -D warnings
+      - run: cargo test --manifest-path fuzz/Cargo.toml --locked
 
   check:
     name: Lint and test (${{ matrix.arch }})

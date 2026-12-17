@@ -1,0 +1,68 @@
+[package]
+name = "tasklumen-launcher"
+description = "Opens Tasklumen, or Windows Task Manager whenever that does not work"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[[bin]]
+name = "tasklumen-launcher"
+path = "src/main.rs"
+# Everything is in the library. A test program would get the application manifest too.
+test = false
+
+# Installed as `tl.exe` beside the launcher. It starts the `tl.exe` of the current version.
+[[bin]]
+name = "tasklumen-shim"
+path = "src/bin/shim.rs"
+test = false
+
+# It runs whenever somebody presses Ctrl+Shift+Esc, so it has to stay tiny.
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = [
+  "Win32_Foundation",
+  "Win32_Globalization",
+  "Win32_Security",
+  "Win32_Security_Authorization",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Console",
+  "Win32_System_Diagnostics_Debug",
+  "Win32_System_Environment",
+  "Win32_System_JobObjects",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Memory",
+  "Win32_System_Registry",
+  "Win32_System_RemoteDesktop",
+  "Win32_System_StationsAndDesktops",
+  "Win32_System_SystemInformation",
+  "Win32_System_SystemServices",
+  "Win32_System_Threading",
+  "Win32_System_WindowsProgramming",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[dependencies]
+tasklumen-ipc.workspace = true
+
+[build-dependencies]
+tasklumen-build.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tasklumen-build.workspace = true
+tasklumen-ipc = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
+
+# For examples/stand_in.rs, which has a window.
+[target.'cfg(windows)'.dev-dependencies]
+windows = { workspace = true, features = ["Win32_Graphics_Gdi"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,6 @@
+# Control Flow Guard, for the programs that can run with administrator rights. cargo cannot turn it
+# on for single packages, so it needs this file beside config.toml:
+#
+#     cargo --config .cargo/privileged.toml build --profile release-privileged -p tasklumen-service
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "control-flow-guard"]

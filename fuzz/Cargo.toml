@@ -1,0 +1,60 @@
+# Looks for input that breaks the programs with high rights. See src/lib.rs.
+
+# Not a part of the workspace around it: no program needs this package.
+[workspace]
+
+[package]
+name = "tasklumen-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[lib]
+doctest = false
+
+[dependencies]
+serde_json = "1.0.145"
+tasklumen-ipc = { path = "../crates/ipc" }
+tasklumen-launcher = { path = "../apps/launcher" }
+tasklumen-update = { path = "../crates/update", features = ["test-support"] }
+
+# Only `cargo fuzz` sets this flag. Everything else works without a C++ compiler.
+[target.'cfg(fuzzing)'.dependencies]
+libfuzzer-sys = "=0.4.13"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fuzzing)"] }
+
+[[bin]]
+name = "frame"
+path = "fuzz_targets/frame.rs"
+test = false
+
+[[bin]]
+name = "request"
+path = "fuzz_targets/request.rs"
+test = false
+
+[[bin]]
+name = "reply"
+path = "fuzz_targets/reply.rs"
+test = false
+
+[[bin]]
+name = "release"
+path = "fuzz_targets/release.rs"
+test = false
+
+[[bin]]
+name = "package"
+path = "fuzz_targets/package.rs"
+test = false
+
+[[bin]]
+name = "launcher"
+path = "fuzz_targets/launcher.rs"
+test = false

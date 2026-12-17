@@ -31,7 +31,8 @@ and the patched crates (`vendor/check.sh`).
 
 - **A missing value is never zero.** Use `Sig` and keep the reason.
 - **A PID alone is not a process.** Windows reuses the numbers. Use `ProcId`.
-- `crates/core` does no I/O and reads no clock. Only the apps and, later, `crates/probe` call Windows.
+- `crates/core` does no I/O and reads no clock. Only the apps, the modules named `win` in `crates/ipc` and
+  `crates/update` and, later, `crates/probe` call Windows.
 - Every `unsafe` block of ours has a `// SAFETY:` comment.
 - Changes that cost processor time or start-up time come with a measurement.
 - Text on the screen is short and plain, and says what the user can do.
