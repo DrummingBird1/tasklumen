@@ -88,11 +88,16 @@ impl Collect for Gpus {
     fn collect(&mut self, turn: &Turn<'_>) {
         let now = turn.shared().clock.now();
         if self.looked.is_none_or(|at| now.since(at) >= LOOK_AGAIN) {
-            let Some(Reading { at, data }) = turn.run(LIST, cards) else {
+            let Some(Reading { at, data }) = turn.run(LIST, Card::all) else {
                 return;
             };
             match data {
-                Ok(cards) => self.know(cards, at, turn.shared()),
+                Ok(all) => {
+                    let Some(cards) = known(turn, &all) else {
+                        return;
+                    };
+                    self.know(cards, at, turn.shared());
+                }
                 Err(why) => {
                     let gpus = Some(Reading { at, data: Err(why) });
                     turn.put(RawTick {
@@ -243,15 +248,18 @@ impl Known {
     }
 }
 
-fn cards() -> Result<Vec<Known>, Why> {
-    let all = Card::all()?;
-    // A card that goes away at this moment is left out.
-    let mut cards: Vec<_> = all
-        .iter()
-        .filter_map(|card| Known::of(card).ok().flatten())
-        .collect();
+/// Asks each card by itself. If the driver of one hangs, the next thread leaves that card out, and
+/// the others still get into the list. `None`: the turn is over.
+fn known(turn: &Turn<'_>, all: &[Card]) -> Option<Vec<Known>> {
+    let mut cards = Vec::with_capacity(all.len());
+    for card in all {
+        let source = Source::of(Collector::Gpu, card.luid);
+        let reading = turn.run(source, || Known::of(card))?;
+        // A card that goes away at this moment is left out too.
+        cards.extend(reading.data.ok().flatten());
+    }
     cards.sort_by_key(|card| card.id);
-    Ok(cards)
+    Some(cards)
 }
 
 fn engine_kind(kind: DXGK_ENGINE_TYPE, name: &str) -> EngineKind {
@@ -408,7 +416,9 @@ mod tests {
     /// The machines of GitHub have no graphics card.
     #[test]
     fn the_cards_of_this_pc_count_their_work() {
-        let cards = cards().unwrap();
+        let all = Card::all().unwrap();
+        let known = all.iter().filter_map(|card| Known::of(card).unwrap());
+        let cards: Vec<_> = known.collect();
         let names = names().unwrap();
         for card in &cards {
             let now = card.read().unwrap();

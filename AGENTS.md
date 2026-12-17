@@ -41,7 +41,9 @@ The first build compiles several hundred crates. With little memory, add `-j 4`.
 
 | Folder | Contents |
 |---|---|
-| `crates/core` | types and, later, the rules behind "why is it slow". No I/O, no clock, no Windows |
+| `crates/core` | types, the rules behind "why is it slow", a simulated PC for tests. No I/O, no clock, no Windows |
+| `crates/probe` | reads everything from Windows. The only crate of ours with calls for it, besides the app |
+| `crates/history` | the last 30 days in one local file |
 | `crates/ui` | the views. No Windows calls: the browser demo will use the same code |
 | `apps/tasklumen` | the app: start, window, and the connection between the parts |
 | `vendor` | two patched crates of the drawing library, see [vendor/README.md](vendor/README.md) |

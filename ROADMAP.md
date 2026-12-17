@@ -14,9 +14,9 @@ roadmap: there is no separate project board.
 ## Next
 
 1. **Data engine.** Processes, processor, memory, disks, network and graphics, compared with the
-   counters of Windows. Local history.
-2. **"Why is it slow?"** About twelve rules, each with evidence and a confidence. Tested with recordings,
-   also of healthy PCs, so that it does not cry wolf.
+   counters of Windows. Local history. *Written, not connected to the window yet.*
+2. **"Why is it slow?"** Twelve rules, each with evidence and a confidence. Tested with a simulated PC,
+   also a healthy one, so that it does not cry wolf. *Written. Recordings of real PCs are still missing.*
 3. **Design.** Light, dark and high contrast, themes, the logo.
 4. **The app.** The Now screen, the seven pages of Task Manager, search for files and ports, the command
    palette, tray, widget and the `tl` command.

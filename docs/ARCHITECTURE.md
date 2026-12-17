@@ -13,15 +13,15 @@ yet.
         └──► crates/ipc ───────────────┘  optional service
 ```
 
-The picture shows the plan. Today there are `apps/tasklumen`, `crates/ui` and `crates/core`, and the views
-do not use the types yet.
+The picture shows the plan. Today `crates/core`, `crates/probe` and `crates/history` work, but the window
+does not use them yet. `apps/cli`, `crates/i18n` and `xtask` are still nearly empty.
 
 | Part | Task | May not contain |
 |---|---|---|
-| `crates/core` | types; the rules that find the cause (*planned*) | I/O, clocks, Windows |
+| `crates/core` | types; the rules that find the cause; a simulated PC | I/O, clocks, Windows |
 | `crates/ui` | views; themes (*planned*) | Windows calls |
-| `crates/probe` (*planned*) | reads processes, processor, memory, disks, network, graphics | views, network access |
-| `crates/history` (*planned*) | local history | network access |
+| `crates/probe` | reads processes, processor, memory, disks, network, graphics | views, network access |
+| `crates/history` | local history | network access |
 | `crates/i18n` (*planned*) | translations, numbers, right-to-left text | I/O |
 | `crates/ipc` (*planned*) | messages between the app, the service and the helpers | views |
 | `crates/update` (*planned*) | signed updates | views |
@@ -44,6 +44,9 @@ second ago may belong to another process now. Every action compares both right b
 
 **One meaning of processor percent:** busy time divided by the time of all logical processors. The shares
 of the processes then add up to the total.
+
+**A driver that hangs stops only itself.** Every call that can take long has a name. If it does not come
+back, another thread goes on with the rest and leaves out that one disk or card.
 
 **The user decides.** Tasklumen never ends or changes anything on its own.
 [PRIVACY.md](../PRIVACY.md) lists everything it sends.
