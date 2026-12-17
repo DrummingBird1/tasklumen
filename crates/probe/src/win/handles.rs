@@ -15,8 +15,8 @@ use windows::{
             STATUS_INFO_LENGTH_MISMATCH,
         },
         Storage::FileSystem::{
-            FILE_NAME_OPENED, FILE_TYPE_DISK, GETFINALPATHNAMEBYHANDLE_FLAGS, GetFileType,
-            GetFinalPathNameByHandleW, VOLUME_NAME_NT,
+            FILE_NAME_NORMALIZED, FILE_NAME_OPENED, FILE_TYPE_DISK, GETFINALPATHNAMEBYHANDLE_FLAGS,
+            GetFileType, GetFinalPathNameByHandleW, VOLUME_NAME_NT,
         },
         System::{
             Diagnostics::Debug::{
@@ -114,11 +114,20 @@ impl Look {
     }
 }
 
-/// As it was opened. For the long names, Windows would ask the disk again.
+/// With long names. Windows asks the disk again for them, so it is done only for a path that can
+/// have a short one, such as `PROGRA~1`.
 fn device_path(file: HANDLE) -> Result<String> {
-    let flags = GETFINALPATHNAMEBYHANDLE_FLAGS(FILE_NAME_OPENED.0 | VOLUME_NAME_NT.0);
-    // SAFETY: whoever calls has the handle open. Windows writes no more than the buffer holds.
-    written(|buffer| unsafe { GetFinalPathNameByHandleW(file, buffer, flags) })
+    let path = |kind: GETFINALPATHNAMEBYHANDLE_FLAGS| {
+        let flags = GETFINALPATHNAMEBYHANDLE_FLAGS(kind.0 | VOLUME_NAME_NT.0);
+        // SAFETY: whoever calls has the handle open. Windows writes no more than the buffer holds.
+        written(|buffer| unsafe { GetFinalPathNameByHandleW(file, buffer, flags) })
+    };
+    let opened = path(FILE_NAME_OPENED)?;
+    if opened.contains('~') {
+        // Without the right to read a folder above it, there is only the short name.
+        return Ok(path(FILE_NAME_NORMALIZED).unwrap_or(opened));
+    }
+    Ok(opened)
 }
 
 /// The number that Windows gives to handles of files. It differs between versions.
