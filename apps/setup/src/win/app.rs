@@ -37,23 +37,32 @@ pub fn running() -> Result<Running> {
     })
 }
 
-/// What it says about itself. `None`: it does not answer.
-pub fn status() -> Option<AppStatus> {
+/// Any program of the user can hold the entry of the one Tasklumen. So each question looks again
+/// at who holds it, and talks only to a program that `accept` knows by its file.
+fn is_accepted(running: &instance::Running, accept: impl Fn(&Path) -> bool) -> bool {
+    running.process.image().is_ok_and(|image| accept(&image))
+}
+
+/// What it says about itself. `None`: it does not answer, or it is not one that `accept` knows.
+pub fn status(accept: impl Fn(&Path) -> bool) -> Option<AppStatus> {
     let Ok(Found::Running(running)) = instance::find() else {
         return None;
     };
+    if !is_accepted(&running, accept) {
+        return None;
+    }
     match running.ask(&AppRequest::Status, ANSWER) {
         Ok(AppReply::Status(status)) => Some(status),
         _ => None,
     }
 }
 
-/// Asks it to save and to end. Returns whether it has.
-pub fn close() -> Result<bool> {
+/// Asks it to save and to end, if `accept` knows it. Returns whether it has.
+pub fn close(accept: impl Fn(&Path) -> bool) -> Result<bool> {
     match instance::find()? {
         Found::Nobody => Ok(true),
-        Found::Running(running) => running.close(CLOSE),
-        Found::Unreachable => Ok(false),
+        Found::Running(running) if is_accepted(&running, accept) => running.close(CLOSE),
+        Found::Running(_) | Found::Unreachable => Ok(false),
     }
 }
 

@@ -42,11 +42,12 @@ const MOST_APPS: u32 = 10;
 pub trait Desktop {
     fn running(&self) -> Result<Running>;
 
-    /// What the running app says about itself. `None`: it does not answer.
-    fn status(&self) -> Option<AppStatus>;
+    /// What the running app says about itself, if it is this one. `None`: it does not answer, or
+    /// another program holds the entry.
+    fn status(&self, app: &Path) -> Option<AppStatus>;
 
-    /// Asks the running app to save and to end. Returns whether it has.
-    fn close(&self) -> Result<bool>;
+    /// Asks the running app to save and to end, if it is this one. Returns whether it has.
+    fn close(&self, app: &Path) -> Result<bool>;
 
     fn start(&self, app: &Path) -> Outcome;
 
@@ -232,7 +233,7 @@ impl<D: Desktop, R: Registry> PerUser<'_, D, R> {
             .map_err(|error| Failed::Unfinished(error.into()))?;
         if self.ui.is_silent() && !closed.has_closed.get() {
             // Nobody has asked for the window that has just shown that the new version works.
-            let _ = self.desktop.close();
+            let _ = self.desktop.close(&self.app());
         }
         Ok(())
     }
@@ -244,8 +245,8 @@ impl<D: Desktop, R: Registry> PerUser<'_, D, R> {
             match self.desktop.running()? {
                 Running::Nobody => return Ok(()),
                 Running::From(image) if is_same_file(&image, &self.app()) => {
-                    let status = self.desktop.status();
-                    if !self.desktop.close()? {
+                    let status = self.desktop.status(&self.app());
+                    if !self.desktop.close(&self.app())? {
                         return Err(Problem::AppStays);
                     }
                     closed.status.replace(status);

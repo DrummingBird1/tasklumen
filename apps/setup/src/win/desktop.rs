@@ -19,12 +19,12 @@ impl Desktop for SignedIn {
         app::running()
     }
 
-    fn status(&self) -> Option<AppStatus> {
-        app::status()
+    fn status(&self, app: &Path) -> Option<AppStatus> {
+        app::status(|image| is_same_file(image, app))
     }
 
-    fn close(&self) -> Result<bool> {
-        app::close()
+    fn close(&self, app: &Path) -> Result<bool> {
+        app::close(|image| is_same_file(image, app))
     }
 
     fn start(&self, app: &Path) -> std::result::Result<(), Problem> {

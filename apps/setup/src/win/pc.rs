@@ -266,11 +266,11 @@ impl System for Pc<'_> {
     }
 
     fn app_status(&self) -> Option<AppStatus> {
-        app::status()
+        app::status(|image| self.install().version_of(image, &[file::APP]).is_some())
     }
 
     fn close_app(&self) -> Result<bool> {
-        app::close()
+        app::close(|image| self.install().version_of(image, &[file::APP]).is_some())
     }
 
     fn start_app(&self, version: &AppVersion) -> Outcome {

@@ -99,11 +99,11 @@ impl Desktop for Pc {
         Ok(self.runs.borrow().clone())
     }
 
-    fn status(&self) -> Option<AppStatus> {
+    fn status(&self, _: &Path) -> Option<AppStatus> {
         None
     }
 
-    fn close(&self) -> Result<bool> {
+    fn close(&self, _: &Path) -> Result<bool> {
         if !self.app_stays.get() {
             self.runs.replace(Running::Nobody);
         }
@@ -201,7 +201,7 @@ fn a_new_version_takes_the_place_of_the_old_one() {
     for (was_running, silent) in [(true, false), (true, true), (false, false), (false, true)] {
         let pc = Pc::with(OLD);
         if !was_running {
-            pc.close().unwrap();
+            pc.close(Path::new("")).unwrap();
         }
         pc.silent.set(silent);
         assert_eq!(pc.install(NEW, &Package::new(NEW)), Ok(Done::Changed));
@@ -224,7 +224,7 @@ fn a_new_version_that_does_not_work_is_undone() {
     assert!(pc.runs_our_app() && pc.starts.get() == starts + 1);
 
     // Nobody starts an app that was not running.
-    pc.close().unwrap();
+    pc.close(Path::new("")).unwrap();
     pc.install(NEW, &blind).unwrap_err();
     assert_eq!(*pc.runs.borrow(), Running::Nobody);
 }
@@ -321,7 +321,7 @@ fn a_portable_copy_in_this_folder_stays_as_it_is() {
 fn an_interrupted_exchange_is_no_obstacle() {
     const LATER: &str = "1.6.0";
     let pc = Pc::with(OLD);
-    pc.close().unwrap();
+    pc.close(Path::new("")).unwrap();
     let folder = pc.copy().folder;
     let new = Package::new(NEW);
     let mut files = new.files();
