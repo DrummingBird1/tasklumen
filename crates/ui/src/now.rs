@@ -18,6 +18,36 @@ pub(crate) fn verdict(snapshot: Option<&Snapshot>) -> Verdict {
         .unwrap_or_else(Verdict::checking)
 }
 
+/// The finding in a few words for the title bar (`system.md` 5.2), longest first: with the app,
+/// then without it. Whoever shows them takes the first that fits, and none if none does.
+pub(crate) fn short(snapshot: Option<&Snapshot>, texts: &Texts) -> Vec<String> {
+    let verdict = verdict(snapshot);
+    let headline = verdict.headline.as_ref().filter(|_| !verdict.ended);
+    let args = headline
+        .map(|finding| finding.args.clone())
+        .unwrap_or_default();
+    let what = texts.marked(verdict.short().name(), &args).plain();
+    let app = headline.and_then(|finding| {
+        let arg = finding.args.get(tasklumen_core::rules::ArgName::App)?;
+        let likely = finding
+            .subject
+            .is_some_and(|subject| subject.level() == tasklumen_core::rules::Level::Likely);
+        let id = if likely {
+            "short-with-app-likely"
+        } else {
+            "short-with-app"
+        };
+        texts.text(
+            id,
+            &[
+                ("what", tasklumen_i18n::Value::Text(what.clone())),
+                ("app", tasklumen_i18n::Value::Text(texts.arg(arg))),
+            ],
+        )
+    });
+    app.into_iter().chain([what]).collect()
+}
+
 /// The sentence at the top: what the rules say, or "Checking" while they cannot say anything yet.
 pub(crate) fn sentence(snapshot: Option<&Snapshot>, texts: &Texts) -> Sentence {
     let verdict = verdict(snapshot);

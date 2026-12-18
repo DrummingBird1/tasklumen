@@ -27,6 +27,15 @@ pub struct Texts {
 }
 
 impl Texts {
+    /// The language of the texts, such as `en-US`.
+    pub fn language(&self) -> String {
+        self.bundle
+            .locales
+            .first()
+            .map(ToString::to_string)
+            .unwrap_or_default()
+    }
+
     pub fn english() -> Self {
         let english: LanguageIdentifier = "en-US".parse().unwrap_or_default();
         let mut bundle = FluentBundle::new_concurrent(vec![english]);

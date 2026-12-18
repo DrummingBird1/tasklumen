@@ -21,3 +21,7 @@ Nothing has been released yet.
 - `--page processes` opens the window on Processes.
 - On Processes, "Ask to close" and "End task" for the selected app or process. "End task" asks first,
   with the way that loses nothing as the main button. Parts of Windows are not ended from here.
+- The window has its own title bar: the finding in a few words, which leads to Now, the search
+  field and the buttons of Windows. Ctrl+F or typing filters Processes by name, publisher or PID;
+  Esc clears it.
+- The window is laid out in the direction of its texts, not of the language of Windows.

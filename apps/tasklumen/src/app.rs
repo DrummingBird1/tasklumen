@@ -134,6 +134,7 @@ pub(crate) fn run() {
     app.run(move |cx| {
         marks::reached(Mark::Run);
         gpui_kit::init(cx);
+        tasklumen_ui::init(cx);
         marks::reached(Mark::Init);
         cx.on_app_quit(|_| -> Ready<()> { startup::end_process(0) })
             .detach();
