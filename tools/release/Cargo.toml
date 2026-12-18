@@ -1,0 +1,38 @@
+[package]
+name = "tasklumen-release"
+description = "Makes the files of a release: packs the programs, writes and signs release.json. Never shipped"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[[bin]]
+name = "tasklumen-release"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+ed25519-dalek.workspace = true
+getrandom.workspace = true
+semver = { workspace = true, features = ["serde"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+sha2.workspace = true
+tasklumen-ipc.workspace = true
+tasklumen-update.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tasklumen-ipc = { workspace = true, features = ["test-support"] }
+tasklumen-update = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -32,7 +32,10 @@ Needs Windows, rustup, the C++ build tools and a Windows SDK (`fxc.exe`).
 | Lint | `cargo clippy --workspace --all-targets --features tasklumen/fault-switches --locked -- -D warnings` |
 | Test, also starts that go wrong | `cargo test --workspace --features tasklumen/fault-switches --locked` |
 | Licenses and advisories | `cargo deny check` |
+| Crates in the service | `cargo deny --manifest-path apps/service/Cargo.toml --config apps/service/deny.toml check bans` |
+| Fuzz targets with their examples | `cargo test --manifest-path fuzz/Cargo.toml --locked` |
 | Patched crates | `bash vendor/check.sh` |
+| Setup and portable ZIP for one kind of PC | `cargo xtask package --arch x64` (`--quick` for tests; result in `target\package\x64`) |
 | Time to the first frame | `target\quick\tasklumen.exe --startup-bench \| Out-Host` prints one line of JSON |
 
 The first build compiles several hundred crates. With little memory, add `-j 4`.
@@ -45,7 +48,14 @@ The first build compiles several hundred crates. With little memory, add `-j 4`.
 | `crates/probe` | reads everything from Windows. The only crate of ours with calls for it, besides the app |
 | `crates/history` | the last 30 days in one local file |
 | `crates/ui` | the views. No Windows calls: the browser demo will use the same code |
+| `crates/ipc` | how the programs talk to each other, the names they share, and the Windows calls of those with administrator rights |
+| `crates/update` | new versions: signature, order, package, download |
 | `apps/tasklumen` | the app: start, window, and the connection between the parts |
+| `apps/service`, `apps/elevate` | the optional service, and the program that approves a connection to it |
+| `apps/launcher` | opens the app, or Windows Task Manager if that does not work |
+| `apps/setup` | installs, updates and removes, and turns the replacement of Windows Task Manager on and off |
+| `tools/build`, `tools/release` | build settings of the programs with administrator rights; packs and signs a release |
+| `fuzz` | fuzz targets with their examples, a workspace of its own |
 | `vendor` | two patched crates of the drawing library, see [vendor/README.md](vendor/README.md) |
 | `docs/ARCHITECTURE.md` | how the parts fit together, and the rules they share |
 

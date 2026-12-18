@@ -1,0 +1,75 @@
+# All crates that the service is made of. It has the highest rights on a PC, so nothing gets in
+# because some other crate needs it: a new name here is a decision.
+#
+#     cargo deny --manifest-path apps/service/Cargo.toml --config apps/service/deny.toml check bans
+#
+# The file of the same name at the top of the repository still applies.
+
+[graph]
+targets = ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"]
+# Tests are not a part of it.
+exclude-dev = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+allow = [
+    "tasklumen-build",
+    "tasklumen-core",
+    "tasklumen-ipc",
+    # Only the checks and lists that the window uses too, without the engine and its threads.
+    "tasklumen-probe",
+    "tasklumen-service",
+    # Messages of tasklumen-probe. Nothing writes them out in the service.
+    "log",
+
+    # Calls to Windows.
+    "windows",
+    "windows-collections",
+    "windows-core",
+    "windows-future",
+    "windows-link",
+    "windows-numerics",
+    "windows-registry",
+    "windows-reference",
+    "windows-result",
+    "windows-strings",
+    "windows-threading",
+    "windows-time",
+
+    # The messages on the pipe.
+    "bitflags",
+    "cobs",
+    "postcard",
+    "serde",
+    "serde_core",
+    "thiserror",
+
+    # Brought in by tasklumen-core, whose rules and simulator need them. The service uses only its
+    # types for processes and reasons. Splitting tasklumen-core so that these stay out is still open.
+    "arrayvec",
+    "async-channel",
+    "concurrent-queue",
+    "crossbeam-utils",
+    "event-listener",
+    "event-listener-strategy",
+    "futures-core",
+    "itoa",
+    "memchr",
+    "parking",
+    "pin-project-lite",
+    "serde_json",
+    "smallvec",
+    "zmij",
+
+    # Only while it is built.
+    "proc-macro2",
+    "quote",
+    "serde_derive",
+    "syn",
+    "thiserror-impl",
+    "unicode-ident",
+    "windows-implement",
+    "windows-interface",
+]

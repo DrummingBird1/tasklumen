@@ -12,15 +12,20 @@ publish = false
 doctest = false
 
 [features]
+default = ["engine"]
+# The threads that read everything for the window and the command line. Without it, only the calls to
+# Windows and the checks before an action are left: what the service, which has the highest rights,
+# is made of.
+engine = ["dep:async-channel", "dep:parking_lot", "dep:smallvec"]
 # What only the optional service needs: network traffic for each process.
 service = ["windows/Win32_System_Diagnostics_Etw", "windows/Win32_System_Time"]
 
 # On other systems the crate is empty, so that `cargo check --workspace` still works there.
 [target.'cfg(windows)'.dependencies]
-async-channel.workspace = true
+async-channel = { workspace = true, optional = true }
 log.workspace = true
-parking_lot.workspace = true
-smallvec.workspace = true
+parking_lot = { workspace = true, optional = true }
+smallvec = { workspace = true, optional = true }
 tasklumen-core.workspace = true
 windows = { workspace = true, features = [
   "Wdk_Foundation",
@@ -82,6 +87,10 @@ windows-registry.workspace = true
 [target.'cfg(windows)'.dev-dependencies]
 proptest.workspace = true
 serde_json.workspace = true
+
+[[example]]
+name = "verify"
+required-features = ["engine"]
 
 [lints]
 workspace = true

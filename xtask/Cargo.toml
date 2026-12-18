@@ -1,6 +1,6 @@
 [package]
 name = "xtask"
-description = "Tools for developing Tasklumen: known loads, the calibration of the rules, and a comparison with the counters of Windows. Never shipped"
+description = "Tools for developing Tasklumen: packing a release, known loads, the calibration of the rules, and a comparison with the counters of Windows. Never shipped"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,12 +14,14 @@ clap.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 tasklumen-core.workspace = true
+tasklumen-ipc.workspace = true
+tasklumen-release = { path = "../tools/release" }
 toml.workspace = true
 
 # A known load on the processor, memory, disk and graphics card, and the same numbers once from our
 # collectors and once from the counters of Windows.
 [target.'cfg(windows)'.dependencies]
-tasklumen-probe.workspace = true
+tasklumen-probe = { workspace = true, features = ["engine"] }
 windows = { workspace = true, features = [
   "Win32_Foundation",
   "Win32_Graphics_Direct3D",

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Grid: 256 units = 16 modules of 16. One module is one pixel at 16 px.
+  Columns: 32 wide, 16 apart, 32 from the edge, tops at 176, 112 and 144.
+  Light: one stroke. The bar is 144 long and 24 thick, the column under it 48 wide, both arms are 48.
+  Tile: corner starts 40 before the end of the side, rim 8 wide. -->
+  <path fill="#1E2420" d="M4 40C4 15.21 15.21 4 40 4H216C240.79 4 252 15.21 252 40V216C252 240.79 240.79 252 216 252H40C15.21 252 4 240.79 4 216Z"/>
+  <path fill="#7D8982" d="M32 176H64V252H32ZM80 112H112V252H80ZM192 144H224V252H192Z"/>
+  <path fill="#FFC247" d="M80 32H224V56H176V252H128V56H80Z"/>
+  <path fill="#66726B" fill-rule="evenodd" d="M0 40C0 13 13 0 40 0H216C243 0 256 13 256 40V216C256 243 243 256 216 256H40C13 256 0 243 0 216ZM8 40C8 17.42 17.42 8 40 8H216C238.58 8 248 17.42 248 40V216C248 238.58 238.58 248 216 248H40C17.42 248 8 238.58 8 216Z"/>
+</svg>

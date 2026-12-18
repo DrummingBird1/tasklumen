@@ -146,7 +146,8 @@ fn the_next_start_finishes_what_was_not_possible() {
             .store
             .leave_out(secret.clone(), Duration::from_millis(500))
     );
-    assert!(bench.store.status().is_deleting);
+    // The thread of the store may not have tried once yet when this wait ends, on a slow machine.
+    bench.wait_until(|status| status.is_deleting);
     assert!(bench.store.close(LONG));
     drop(reading);
     drop(reader);

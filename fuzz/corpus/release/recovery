@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "product": "tasklumen",
+  "channel": "beta",
+  "version": "1.5.0-beta.2",
+  "epoch": 2,
+  "seq": 1,
+  "published": 1797463052,
+  "expires": 1805239052,
+  "artifacts": [
+    {
+      "target": "x64",
+      "kind": "installed",
+      "size": 72,
+      "sha256": "1229af9902d18f2810758c2a47707631484459747d162218bd7c59981a4f3460"
+    },
+    {
+      "target": "x64",
+      "kind": "portable",
+      "size": 72,
+      "sha256": "1229af9902d18f2810758c2a47707631484459747d162218bd7c59981a4f3460"
+    },
+    {
+      "target": "arm64",
+      "kind": "installed",
+      "size": 72,
+      "sha256": "1229af9902d18f2810758c2a47707631484459747d162218bd7c59981a4f3460"
+    },
+    {
+      "target": "arm64",
+      "kind": "portable",
+      "size": 72,
+      "sha256": "1229af9902d18f2810758c2a47707631484459747d162218bd7c59981a4f3460"
+    }
+  ],
+  "revoked_keys": [
+    "ea80fef77746c703"
+  ],
+  "notes_url": "https://github.com/DrummingBird1/tasklumen/releases/tag/v1.5.0-beta.2"
+}

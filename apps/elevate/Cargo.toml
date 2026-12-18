@@ -1,0 +1,45 @@
+[package]
+name = "tasklumen-elevate"
+description = "Approves a connection to the service. Windows asks for an administrator when it starts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[[bin]]
+name = "tasklumen-elevate"
+path = "src/main.rs"
+# Everything is in the library. A test program would get the application manifest too, and would
+# ask for an administrator.
+test = false
+
+[target.'cfg(windows)'.dependencies]
+tasklumen-ipc.workspace = true
+windows = { workspace = true, features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Security_Authorization",
+  "Win32_Storage_FileSystem",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Memory",
+  "Win32_System_RemoteDesktop",
+  "Win32_System_Services",
+  "Win32_System_SystemServices",
+  "Win32_System_Threading",
+] }
+
+[build-dependencies]
+tasklumen-build.workspace = true
+
+[dev-dependencies]
+tasklumen-build.workspace = true
+tasklumen-ipc = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -21,7 +21,7 @@ serde_json.workspace = true
 tasklumen-core.workspace = true
 tasklumen-history.workspace = true
 tasklumen-i18n.workspace = true
-tasklumen-probe.workspace = true
+tasklumen-probe = { workspace = true, features = ["engine"] }
 # Columns of a table line up in every script.
 unicode-width.workspace = true
 windows = { workspace = true, features = [
@@ -38,6 +38,12 @@ windows = { workspace = true, features = [
   "Win32_System_Threading",
   "Win32_UI_Shell",
 ] }
+
+[build-dependencies]
+tasklumen-build.workspace = true
+
+[dev-dependencies]
+tasklumen-build.workspace = true
 
 [lints]
 workspace = true
