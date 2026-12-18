@@ -12,14 +12,12 @@ use std::path::Path;
 use windows::Win32::System::Registry::{REG_EXPAND_SZ, REG_MULTI_SZ, REG_SZ, REG_VALUE_TYPE};
 use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CLEANBOOT};
 
-/// Whether the app and setup offer it to the user. An antivirus or Smart App Control may block a
-/// launcher without a code signature at any later time. So whoever builds a release that gets one
-/// sets `TASKLUMEN_SIGNED` to `1` in the environment of the build. [`arg::REPLACE`] works in every
-/// build.
-pub const IS_OFFERED: bool = match option_env!("TASKLUMEN_SIGNED") {
-    Some(value) => matches!(value.as_bytes(), b"1"),
-    None => false,
-};
+/// Whether the app and setup offer it to the user. Every build does, also one without a code
+/// signature (the owner's decision of 2026-12-17): off until the user turns it on, only in an
+/// installed copy and only in the settings, after Ctrl+Alt+Esc, and with the warning that security
+/// programs may block an unsigned launcher at any later time. A portable copy never offers it.
+/// [`arg::REPLACE`] works in every build.
+pub const IS_OFFERED: bool = true;
 
 /// What the registry says now. That is the truth, and not what setup remembers about it.
 #[derive(Clone, Debug, PartialEq, Eq)]

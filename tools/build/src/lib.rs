@@ -3,6 +3,37 @@
 
 use std::path::Path;
 
+mod version;
+
+pub use version::COMPANY;
+
+/// The product name in a build that trusts the keys of a test (`crates/update`). It must differ.
+const TEST_PRODUCT: &str = "Tasklumen (test)";
+
+/// Call this from `build.rs` for each program file of the package: it gets the product, the version,
+/// the company and this description, which names the part (contracts C55).
+pub fn version(file: &str, description: &str) {
+    println!("cargo::rerun-if-env-changed=TASKLUMEN_TEST_KEYS");
+    let variable = |name| std::env::var(name).expect("cargo sets it");
+    if variable("CARGO_CFG_TARGET_ENV") != "msvc" {
+        return;
+    }
+    let product = if std::env::var_os("TASKLUMEN_TEST_KEYS").is_some() {
+        TEST_PRODUCT
+    } else {
+        "Tasklumen"
+    };
+    let details = version::Details {
+        product,
+        version: &variable("CARGO_PKG_VERSION"),
+        description,
+        file,
+    };
+    let path = Path::new(&variable("OUT_DIR")).join(format!("{file}.res"));
+    std::fs::write(&path, version::resource(&details)).expect("the folder is ours");
+    println!("cargo::rustc-link-arg-bin={file}={}", path.display());
+}
+
 /// Libraries that the program or a library of Windows asks for come from System32 only.
 /// `LOAD_LIBRARY_SEARCH_SYSTEM32`.
 const SYSTEM32_ONLY: u16 = 0x800;
@@ -67,6 +98,7 @@ pub fn check(program: &str, level: Level) {
     }
 
     assert_eq!(image.dependent_load_flags(), SYSTEM32_ONLY);
+    check_version(program);
 
     let system32 = Path::new(&std::env::var("SystemRoot").unwrap()).join("System32");
     let libraries = image.libraries();
@@ -81,6 +113,23 @@ pub fn check(program: &str, level: Level) {
             "{name} is missing on a new PC, see .cargo/config.toml"
         );
     }
+}
+
+/// For a test of each program: panics if the file does not carry the details of [`version`].
+pub fn check_version(program: &str) {
+    let image = std::fs::read(program).expect("the program has been built");
+    let strings = version::strings_in(&image);
+    let value = |key: &str| {
+        let found = strings.iter().find(|(name, _)| name == key);
+        found.map(|(_, value)| value.clone()).unwrap_or_default()
+    };
+    assert_eq!(value("CompanyName"), COMPANY);
+    assert!(["Tasklumen", TEST_PRODUCT].contains(&value("ProductName").as_str()));
+    assert_eq!(value("ProductVersion"), env!("CARGO_PKG_VERSION"));
+    assert_eq!(value("FileVersion"), env!("CARGO_PKG_VERSION"));
+    assert!(value("FileDescription").starts_with("Tasklumen"));
+    let file = Path::new(program).file_name().unwrap().to_string_lossy();
+    assert!(value("OriginalFilename").eq_ignore_ascii_case(&file));
 }
 
 /// A 64-bit program file. Only for files that our own linker has written, so a wrong number may

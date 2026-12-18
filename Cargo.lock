@@ -7093,6 +7093,7 @@ dependencies = [
  "gpui-fast-d3d11",
  "parking_lot",
  "serde_json",
+ "tasklumen-build",
  "tasklumen-ui",
  "windows 0.101.0",
 ]
@@ -7109,6 +7110,7 @@ dependencies = [
  "clap",
  "serde",
  "serde_json",
+ "tasklumen-build",
  "tasklumen-core",
  "tasklumen-history",
  "tasklumen-i18n",

@@ -29,5 +29,11 @@ windows = { workspace = true, features = [
   "Win32_UI_WindowsAndMessaging",
 ] }
 
+[build-dependencies]
+tasklumen-build.workspace = true
+
+[dev-dependencies]
+tasklumen-build.workspace = true
+
 [lints]
 workspace = true

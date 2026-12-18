@@ -7,6 +7,7 @@ const PAYLOAD: &str = "TASKLUMEN_PAYLOAD";
 
 fn main() {
     tasklumen_build::program("program.manifest");
+    tasklumen_build::version("tasklumen-setup", "Tasklumen setup");
 
     println!("cargo::rerun-if-env-changed={PAYLOAD}");
     let payload = match std::env::var_os(PAYLOAD) {
