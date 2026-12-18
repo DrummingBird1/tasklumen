@@ -10,8 +10,8 @@ use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
-use tasklumen_core::model::{Consumer, ProbeSource};
-use tasklumen_probe::StartInfo;
+use tasklumen_core::model::{Actions, Consumer, ProbeSource};
+use tasklumen_probe::{LocalActions, StartInfo};
 use tasklumen_ui::{
     MainView, Started, Texts,
     gpui_kit::{
@@ -78,11 +78,12 @@ pub(crate) async fn open(args: Args, probe: Source, cx: &mut AsyncApp) -> anyhow
                     settle();
                 }),
             };
-            let source: Arc<dyn ProbeSource> = match probe {
-                Source::Live(probe) => probe,
-                Source::Demo(probe) => probe,
+            let (source, actions): (Arc<dyn ProbeSource>, Arc<dyn Actions>) = match probe {
+                Source::Live(probe) => (probe, Arc::new(LocalActions)),
+                // The apps of the story close in the story, never on this PC.
+                Source::Demo(probe) => (probe.clone(), probe),
             };
-            let view = cx.new(|cx| MainView::new(source, texts, started, window, cx));
+            let view = cx.new(|cx| MainView::new(source, actions, texts, started, window, cx));
             marks::reached(Mark::View);
             view
         })

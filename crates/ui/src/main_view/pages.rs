@@ -316,7 +316,10 @@ impl MainView {
         .w_full()
         .flex_1();
 
+        let commands = self.commands(snapshot, palette, cx);
+        let question = self.question(palette, cx);
         v_flex()
+            .relative()
             .size_full()
             .items_start()
             .child(
@@ -326,12 +329,186 @@ impl MainView {
                     .pl(px(M))
                     .pr(px(R))
                     .pt(px(24.))
-                    .pb(px(16.))
                     .child(table.title.clone()),
             )
+            .child(commands)
             .child(heads)
             .child(rows)
+            .children(question)
             .into_any_element()
+    }
+
+    /// "Ask to close" and "End task" for what is selected, and what came of the last action.
+    fn commands(
+        &self,
+        snapshot: Option<&Snapshot>,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let small = Tokens::get().role("small");
+        let target = self
+            .table
+            .selected
+            .and_then(|selected| processes::target(snapshot, selected, &self.texts));
+        let word = |id: &str| self.texts.text(id, &[]).unwrap_or_else(|| id.to_owned());
+        let ask = target.clone().filter(|target| target.closable);
+        let end = target.clone().filter(|target| !target.windows);
+        h_flex()
+            .w_full()
+            .pl(px(M))
+            .pr(px(R))
+            .pt(px(12.))
+            .pb(px(16.))
+            .gap(px(8.))
+            .child(
+                button(
+                    "ask",
+                    word("processes-ask-close"),
+                    ask.is_some(),
+                    false,
+                    palette,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(target) = &ask {
+                        this.ask_to_close(target);
+                        cx.notify();
+                    }
+                })),
+            )
+            // A part of Windows is not ended from here: the words stand where the button would.
+            .child(if target.as_ref().is_some_and(|target| target.windows) {
+                text(small)
+                    .h(px(32.))
+                    .flex()
+                    .items_center()
+                    .text_color(palette.ink_2)
+                    .child(word("processes-part-of-windows"))
+                    .into_any_element()
+            } else {
+                button("end", word("processes-end"), end.is_some(), false, palette)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.question = end.clone();
+                        cx.notify();
+                    }))
+                    .into_any_element()
+            })
+            .children(
+                self.note
+                    .clone()
+                    .map(|note| text(small).text_color(palette.ink_2).child(note)),
+            )
+    }
+
+    /// The question before a task is ended: one sentence, one reason, the safe way first.
+    fn question(&self, palette: &Palette, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
+        let target = self.question.clone()?;
+        let tokens = Tokens::get();
+        let (title, body) = (tokens.role("title"), tokens.role("body"));
+        let texts = &self.texts;
+        let app = || tasklumen_i18n::Value::Text(target.name.clone());
+        let word = |id: &str| texts.text(id, &[]).unwrap_or_else(|| id.to_owned());
+        let heading = texts
+            .text("end-title", &[("app", app())])
+            .unwrap_or_default();
+        let reason = word(if target.windows {
+            "end-text-windows"
+        } else {
+            "end-text"
+        });
+        let ask = target.clone();
+        let end = target.clone();
+        let mut buttons = h_flex().gap(px(8.)).pt(px(24.));
+        if target.closable {
+            buttons = buttons.child(
+                button("q-ask", word("processes-ask-close"), true, true, palette)
+                    .h(px(36.))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.question = None;
+                        this.ask_to_close(&ask);
+                        cx.notify();
+                    })),
+            );
+        }
+        let cancel = button(
+            "q-cancel",
+            word("end-cancel"),
+            true,
+            !target.closable,
+            palette,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.question = None;
+            cx.notify();
+        }));
+        let finish = button("q-end", word("processes-end"), true, false, palette).on_click(
+            cx.listener(move |this, _, _, cx| {
+                this.question = None;
+                this.end(&end);
+                cx.notify();
+            }),
+        );
+        // The buttons of a question are 36 high (`system-pages.md` 2.9).
+        let (cancel, finish) = (cancel.h(px(36.)), finish.h(px(36.)));
+        buttons = if target.closable {
+            buttons.child(finish).child(cancel)
+        } else {
+            buttons.child(cancel).child(finish)
+        };
+        Some(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(gpui_kit::hsla(0., 0., 0., 0.35))
+                .child(
+                    v_flex()
+                        .w(px(440.))
+                        .p(px(24.))
+                        .rounded(px(8.))
+                        .bg(palette.raise)
+                        .border_1()
+                        .border_color(palette.rule_strong)
+                        .child(text(title).child(heading))
+                        .child(
+                            text(body)
+                                .pt(px(8.))
+                                .text_color(palette.ink_2)
+                                .child(reason),
+                        )
+                        .child(buttons),
+                )
+                .into_any_element(),
+        )
+    }
+
+    pub(super) fn ask_to_close(&mut self, target: &processes::Target) {
+        let app = tasklumen_i18n::Value::Text(target.name.clone());
+        self.note = match self.actions.ask_to_close(&target.ids) {
+            Ok(()) => self.texts.text("now-asked", &[("app", app)]),
+            Err(_) => self.texts.text("processes-ask-none", &[]),
+        };
+    }
+
+    pub(super) fn end(&mut self, target: &processes::Target) {
+        let failed = target
+            .ids
+            .iter()
+            .filter(|id| {
+                !matches!(
+                    self.actions.end(**id),
+                    Ok(()) | Err(tasklumen_core::model::Refused::Ended)
+                )
+            })
+            .count();
+        let app = tasklumen_i18n::Value::Text(target.name.clone());
+        self.note = (failed > 0)
+            .then(|| self.texts.text("end-failed", &[("app", app)]))
+            .flatten();
+        if failed == 0 {
+            self.table.selected = None;
+        }
     }
 
     /// A click on a row selects it. A click on a selected app opens or closes its processes.
@@ -345,6 +522,43 @@ impl MainView {
         }
         self.table.selected = Some(id);
     }
+}
+
+/// A small button. The main one is filled with the accent colour; a disabled one does nothing.
+fn button(
+    id: &'static str,
+    label: String,
+    enabled: bool,
+    main: bool,
+    palette: &Palette,
+) -> gpui_kit::Stateful<gpui_kit::Div> {
+    let body = Tokens::get().role("body");
+    let face = div()
+        .id(id)
+        .h(px(32.))
+        .px(px(12.))
+        .flex()
+        .items_center()
+        .rounded(px(4.))
+        .font_family(body.family)
+        .text_size(body.size)
+        .font_weight(body.strong);
+    let face = if !enabled {
+        face.border_1()
+            .border_color(palette.rule)
+            .text_color(palette.ink_3)
+    } else if main {
+        face.bg(palette.accent)
+            .text_color(super::on(palette.accent))
+            .cursor_pointer()
+    } else {
+        face.border_1()
+            .border_color(palette.control_edge)
+            .text_color(palette.ink)
+            .cursor_pointer()
+            .hover(|style| style.bg(palette.well))
+    };
+    face.child(label)
 }
 
 /// Small helpers that keep the drawing above readable.

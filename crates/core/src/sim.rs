@@ -29,8 +29,8 @@ pub use stories::Story;
 use crate::{
     history::{HistorySink, MemStore, Past, UserMark},
     model::{
-        Answer, Consumer, Demand, Mono, ProbeSource, ProcId, Query, Refused, RequestId, Requests,
-        Snapshot, Speed, Statics, Subscribers,
+        Actions, Answer, Consumer, Demand, Mono, ProbeSource, ProcId, Query, Refused, RequestId,
+        Requests, Snapshot, Speed, Statics, Subscribers,
     },
     rules::Frame,
 };
@@ -161,6 +161,17 @@ impl State {
         if let Some(consumer) = self.requests.put(id, answer) {
             self.subscribers.wake_one(consumer);
         }
+    }
+}
+
+/// The apps of the story close at once when they are asked.
+impl Actions for SimProbe {
+    fn ask_to_close(&self, ids: &[ProcId]) -> Result<(), Refused> {
+        ids.iter().try_for_each(|id| self.end_process(*id))
+    }
+
+    fn end(&self, id: ProcId) -> Result<(), Refused> {
+        self.end_process(id)
     }
 }
 

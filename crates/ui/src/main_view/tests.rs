@@ -5,7 +5,7 @@ use gpui_kit::{
     test::TestWindowExt as _,
 };
 use std::{cell::RefCell, rc::Rc, sync::Arc};
-use tasklumen_core::model::{Mono, ProbeSource};
+use tasklumen_core::model::{Mono, ProbeSource, RowRef};
 use tasklumen_core::sim::{SimProbe, Story};
 use tasklumen_i18n::Texts;
 
@@ -28,8 +28,9 @@ fn open(
         page: crate::Page::Now,
     };
     let texts = Arc::new(Texts::english());
-    let (view, cx) =
-        cx.add_window_view(|window, cx| MainView::new(source, texts, started, window, cx));
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        MainView::new(source.clone(), source, texts, started, window, cx)
+    });
     (view, cx, reports)
 }
 
@@ -99,5 +100,61 @@ fn the_sentence_names_the_app_that_takes_the_processor(cx: &mut TestAppContext) 
         sentence.paragraphs.iter().flatten().any(|span| span.app),
         "{}",
         sentence.plain()
+    );
+}
+
+#[gpui_kit::test]
+fn a_task_is_ended_only_after_its_question_and_then_leaves_the_table(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let source = sim(Story::CpuHog);
+    let (view, cx, _) = open(source.clone(), cx);
+    run_until(&source, 40);
+    let texts = Texts::english();
+    let snapshot = source.latest();
+    let hog = snapshot
+        .as_ref()
+        .and_then(|snapshot| snapshot.apps.data.value())
+        .and_then(|apps| {
+            apps.iter()
+                .find(|group| texts.title(&group.title) == "Lanternfish Video")
+                .map(|group| group.id)
+        })
+        .unwrap();
+    let target = crate::processes::target(snapshot.as_deref(), RowRef::App(hog), &texts).unwrap();
+
+    // The button only asks. The question is drawn, and nothing has ended yet.
+    view.update(cx, |view, cx| {
+        view.page = crate::Page::Processes;
+        view.table.selected = Some(RowRef::App(hog));
+        view.question = Some(target.clone());
+        cx.notify();
+    });
+    draw(cx);
+    assert!(
+        source
+            .latest()
+            .unwrap()
+            .apps
+            .data
+            .value()
+            .unwrap()
+            .group(hog)
+            .is_some()
+    );
+
+    // The answer "End task".
+    view.update(cx, |view, _| {
+        view.question = None;
+        view.end(&target);
+        assert_eq!(view.note, None);
+        assert_eq!(view.table.selected, None);
+    });
+    run_until(&source, 42);
+    draw(cx);
+    let apps = source.latest().unwrap();
+    let apps = apps.apps.data.value().unwrap();
+    assert!(
+        apps.iter()
+            .all(|group| texts.title(&group.title) != "Lanternfish Video")
     );
 }

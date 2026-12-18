@@ -1,5 +1,5 @@
-use super::{Kind, Measure, View, table};
-use tasklumen_core::model::{Mono, ProbeSource, RowRef};
+use super::{Kind, Measure, View, table, target};
+use tasklumen_core::model::{Actions, Mono, ProbeSource, RowRef, Section};
 use tasklumen_core::sim::{SimProbe, Story};
 use tasklumen_i18n::Texts;
 
@@ -76,4 +76,35 @@ fn every_number_is_written_and_nothing_above_zero_is_zero() {
         assert_eq!(row.cells.len(), table.heads.len());
         assert!(row.cells.iter().all(|cell| !cell.text.is_empty()));
     }
+}
+
+#[test]
+fn an_ended_app_leaves_the_table_and_windows_is_never_offered() {
+    let texts = Texts::english();
+    let source = after(Story::CpuHog, 40);
+    let snapshot = source.latest();
+    let apps = snapshot.as_ref().unwrap().apps.data.value().unwrap();
+    let hog = apps
+        .iter()
+        .find(|group| texts.title(&group.title) == "Lanternfish Video")
+        .unwrap();
+    let found = target(snapshot.as_deref(), RowRef::App(hog.id), &texts).unwrap();
+    assert_eq!(found.ids.last(), Some(&hog.lead));
+    assert_eq!(found.ids.len(), hog.members.len());
+    assert!(!found.windows);
+    let part = apps
+        .iter()
+        .find(|group| group.section == Section::Windows)
+        .unwrap();
+    let windows = target(snapshot.as_deref(), RowRef::App(part.id), &texts).unwrap();
+    assert!(windows.windows && !windows.closable);
+
+    for id in &found.ids {
+        let _ = source.end(*id);
+    }
+    let begins = source.begins().0;
+    source.pump(Mono(begins + 42_000));
+    let snapshot = source.latest();
+    let table = table(snapshot.as_deref(), &View::default(), &texts).unwrap();
+    assert!(table.rows.iter().all(|row| row.name != "Lanternfish Video"));
 }

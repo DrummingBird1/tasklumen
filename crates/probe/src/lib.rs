@@ -33,6 +33,9 @@ mod nt;
 mod win;
 
 #[cfg(feature = "engine")]
+#[allow(unsafe_code)]
+mod act;
+#[cfg(feature = "engine")]
 mod collect;
 #[cfg_attr(not(feature = "engine"), allow(dead_code))]
 mod core_windows;
@@ -72,6 +75,8 @@ mod watch;
 #[cfg(feature = "engine")]
 mod worker;
 
+#[cfg(feature = "engine")]
+pub use act::LocalActions;
 #[cfg(feature = "engine")]
 pub use live::LiveProbe;
 #[cfg(feature = "engine")]
