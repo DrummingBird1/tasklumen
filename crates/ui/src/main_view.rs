@@ -1,4 +1,7 @@
-use crate::{now, theme::Tokens};
+use crate::{
+    now, processes,
+    theme::{Palette, Tokens},
+};
 use gpui_kit::{
     Context, FontWeight, HighlightStyle, Hsla, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, StyledText, Task,
@@ -7,7 +10,8 @@ use gpui_kit::{
     div, px,
 };
 use std::sync::Arc;
-use tasklumen_core::model::{ColumnSet, Consumer, Demand, Page, ProbeSource, SignalSet, Surface};
+pub use tasklumen_core::model::Page;
+use tasklumen_core::model::{Consumer, ProbeSource, Snapshot};
 use tasklumen_i18n::Texts;
 
 /// What the app wants to hear about the start.
@@ -17,6 +21,8 @@ pub struct Started {
     /// Right after the gate frame of `contracts.md` 5.3, or after a frame that shows that one of its
     /// inputs cannot be read, so that it will never come.
     pub settled: Box<dyn FnOnce(Gate)>,
+    /// The page that opens first.
+    pub page: Page,
 }
 
 /// Why the start is settled.
@@ -34,6 +40,9 @@ pub struct MainView {
     texts: Arc<Texts>,
     first_frame: Option<Box<dyn FnOnce()>>,
     settled: Option<Box<dyn FnOnce(Gate)>>,
+    page: Page,
+    /// How the table on Processes is sorted, and what is selected and opened in it.
+    table: processes::View,
     _news: Task<()>,
 }
 
@@ -51,16 +60,6 @@ impl MainView {
             Theme::sync_system_appearance(Some(window), cx);
         })
         .detach();
-        source.set_demand(
-            Consumer::Window,
-            Demand {
-                surface: Surface::Visible,
-                page: Page::Now,
-                columns: ColumnSet::EMPTY,
-                rows: Default::default(),
-                signals: SignalSet::EMPTY,
-            },
-        );
         let news = source.subscribe(Consumer::Window);
         let news = cx.spawn(async move |this, cx| {
             // One message can stand for several changes: whoever draws looks at the latest.
@@ -70,13 +69,17 @@ impl MainView {
                 }
             }
         });
-        Self {
+        let view = Self {
             source,
             texts,
             first_frame: Some(started.first_frame),
             settled: Some(started.settled),
+            page: started.page,
+            table: processes::View::default(),
             _news: news,
-        }
+        };
+        view.demand();
+        view
     }
 }
 
@@ -104,8 +107,38 @@ impl Render for MainView {
             window.on_next_frame(move |_, cx| cx.spawn(async move |_| settled(gate)).detach());
         }
 
+        let palette = Tokens::get().system(cx.theme().mode.is_dark()).clone();
+        let page = match self.page {
+            Page::Processes => self
+                .processes_page(snapshot, &palette, cx)
+                .into_any_element(),
+            _ => self.now_page(snapshot, &palette).into_any_element(),
+        };
+        h_flex()
+            .size_full()
+            .bg(palette.mica_flat)
+            .text_color(palette.ink)
+            .child(self.pages(&palette, cx))
+            .child(
+                div()
+                    .flex_1()
+                    .h_full()
+                    .overflow_hidden()
+                    .bg(palette.layer)
+                    .border_t_1()
+                    .border_l_1()
+                    .border_color(palette.rule)
+                    .rounded_tl(px(8.))
+                    .child(page),
+            )
+    }
+}
+
+impl MainView {
+    /// The page Now (`system.md` 7 to 9).
+    fn now_page(&self, snapshot: Option<&Snapshot>, palette: &Palette) -> impl IntoElement + use<> {
         let tokens = Tokens::get();
-        let palette = tokens.system(cx.theme().mode.is_dark()).clone();
+        let palette = palette.clone();
         let sentence = now::sentence(snapshot, &self.texts);
         let block = now::block(snapshot, &self.texts);
         let readings = now::readings(snapshot, &self.texts);
@@ -314,7 +347,6 @@ impl Render for MainView {
             .text_left()
             .p(px(40.))
             .gap(px(24.))
-            .bg(palette.mica_flat)
             .text_color(palette.ink)
             .child(
                 v_flex()
@@ -520,6 +552,8 @@ fn lit_paragraph(
 fn sentence_of(view: &MainView) -> tasklumen_i18n::Sentence {
     now::sentence(view.source.latest().as_deref(), &view.texts)
 }
+
+mod pages;
 
 #[cfg(test)]
 mod tests;

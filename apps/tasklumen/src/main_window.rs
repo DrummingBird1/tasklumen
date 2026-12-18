@@ -49,8 +49,9 @@ pub(crate) async fn open(args: Args, probe: Source, cx: &mut AsyncApp) -> anyhow
         }
     };
     let texts = Arc::new(Texts::english());
+    let first_page = args.page;
     let window = cx.update(|cx| {
-        gpui_kit::open_window(options(args, cx), cx, |window, cx| {
+        gpui_kit::open_window(options(args, cx), cx, move |window, cx| {
             marks::reached(Mark::Window);
             // A window that the user minimizes at once draws nothing, but it did open. After a first
             // frame no gate frame comes while it is hidden.
@@ -71,6 +72,7 @@ pub(crate) async fn open(args: Args, probe: Source, cx: &mut AsyncApp) -> anyhow
                     // Something is on the screen: whatever goes wrong now is not a failed start.
                     startup::settled();
                 }),
+                page: first_page,
                 settled: Box::new(move |_| {
                     marks::reached(Mark::GateFrame);
                     settle();

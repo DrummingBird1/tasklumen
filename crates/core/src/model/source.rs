@@ -95,9 +95,10 @@ pub enum Speed {
     Paused,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Page {
     /// The sentence that says what slows the PC down.
+    #[default]
     Now,
     Processes,
     Performance(PerfView),

@@ -25,6 +25,7 @@ fn open(
     let started = Started {
         first_frame: Box::new(move || first.borrow_mut().push("first frame".into())),
         settled: Box::new(move |gate| settled.borrow_mut().push(format!("{gate:?}"))),
+        page: crate::Page::Now,
     };
     let texts = Arc::new(Texts::english());
     let (view, cx) =

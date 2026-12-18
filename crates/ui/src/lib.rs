@@ -10,7 +10,8 @@ pub use gpui_kit;
 
 mod main_view;
 mod now;
+mod processes;
 pub mod theme;
 
-pub use main_view::{Gate, MainView, Started};
+pub use main_view::{Gate, MainView, Page, Started};
 pub use tasklumen_i18n::Texts;
