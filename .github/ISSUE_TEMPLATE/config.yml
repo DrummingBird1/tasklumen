@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Question or idea
-    url: https://github.com/DrummingBird1/tasklumen/discussions
+    url: https://github.com/solvaris-studio/tasklumen/discussions
     about: Ask or suggest something in Discussions.
   - name: Security problem
-    url: https://github.com/DrummingBird1/tasklumen/security/advisories/new
+    url: https://github.com/solvaris-studio/tasklumen/security/advisories/new
     about: Report it privately, not in a public issue.
