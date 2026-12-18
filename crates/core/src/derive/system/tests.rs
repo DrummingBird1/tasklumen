@@ -130,6 +130,16 @@ fn the_real_speed_counts_if_somebody_measures_it() {
         }),
     );
     assert_eq!(mhz(&raw), speed(3750., false));
+    // Found on a runner: a broken counter, and the speed would have been infinite.
+    raw.page_counters = new(
+        1,
+        Ok(RawPageCounters {
+            utility: Sig::Value(130.),
+            performance: Sig::Value(f32::MAX),
+            memory: Sig::Unavailable(FAILED),
+        }),
+    );
+    assert_eq!(mhz(&raw), speed(1000., true));
     raw.page_counters = new(1, Err(FAILED));
     assert_eq!(mhz(&raw), speed(1000., true));
     raw.processor_power = new(1, Ok(vec![power(0, 0)]));

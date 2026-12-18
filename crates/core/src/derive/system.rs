@@ -131,7 +131,12 @@ impl System {
         let base = base.and_then(|lps| average(lps.iter().map(|lp| lp.max_mhz)));
         let measured = self.page_counters.timed(moment, part, |counters| {
             let performance = counters.performance.and_then(plain_share);
-            performance.and_then(|performance| base.map(|base| base * performance))
+            let speed = performance.and_then(|performance| base.map(|base| base * performance));
+            // A broken counter can give a share so large that the speed is no number at all.
+            speed.and_then(|mhz| match mhz.is_finite() {
+                true => Sig::Value(mhz),
+                false => Sig::Unavailable(Why::SourceFailed),
+            })
         });
         if let Sig::Value(value) = measured.val {
             let nominal = false;

@@ -1,0 +1,55 @@
+name: Fuzz
+
+# Looks for input that breaks the programs with high rights: what they read from pipes, releases
+# and packages. Each target runs 15 minutes once a week, and one minute on a pull request that
+# changes them. See fuzz/src/lib.rs.
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'fuzz/**'
+      - '.github/workflows/fuzz.yml'
+
+permissions: {}
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    name: Fuzz ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [frame, request, reply, release, package, launcher]
+    env:
+      CARGO_FUZZ: 0.13.2
+      TARGET: ${{ matrix.target }}
+      SECONDS_TO_RUN: ${{ github.event_name == 'pull_request' && '60' || '900' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # libFuzzer needs flags that only nightly Rust has.
+      - run: rustup toolchain install nightly --profile minimal
+      - run: cargo +nightly install cargo-fuzz --version "$CARGO_FUZZ" --locked
+      # No single allocation over 4 MB: no message of ours needs that much.
+      - name: Fuzz
+        run: |
+          cargo +nightly fuzz run "$TARGET" -- \
+            -max_total_time="$SECONDS_TO_RUN" -malloc_limit_mb=4 -rss_limit_mb=2048
+      # Each file reproduces one finding: cargo run --manifest-path fuzz/Cargo.toml --bin <target> -- <file>
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: fuzz/artifacts/${{ matrix.target }}
+          if-no-files-found: ignore
+          retention-days: 30
