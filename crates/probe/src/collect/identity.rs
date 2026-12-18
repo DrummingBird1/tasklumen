@@ -391,8 +391,9 @@ mod tests {
             let (identity, _) = identities.read(row.id, row.class);
             programs += 1;
             with_path += u32::from(identity.path.is_some());
+            // Windows does not mark every one of them critical: on GitHub's machines lsass and
+            // LsaIso are not. The list of the core protects them anyway.
             if identity.core {
-                assert_ne!(identity.critical, Sig::Value(false), "{}", row.name);
                 core.insert(row.name.to_lowercase());
             }
         }

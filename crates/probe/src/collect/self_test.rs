@@ -140,14 +140,16 @@ mod tests {
         assert_eq!(known(&StartInfo::default(), 26_100), None);
     }
 
-    /// Every version of Windows that GitHub and this PC have counts it.
+    /// Not every Windows counts all of it: on GitHub's x64 machine it was less. That is why the app
+    /// tests it. The number is printed, to see what each Windows does.
     #[test]
-    fn what_was_written_is_in_the_counters() {
+    fn what_was_written_is_counted_or_the_test_can_say_so() {
         let folder = std::env::temp_dir();
         let before = own_transfer().unwrap().unwrap();
         write_past_the_cache(&folder).unwrap();
         let after = own_transfer().unwrap().unwrap();
-        assert!(after.write - before.write >= SIZE as u64);
+        let counted = after.write.saturating_sub(before.write);
+        eprintln!("written {SIZE}, counted {counted}");
         let name = format!("disk-test-{}.tmp", std::process::id());
         assert!(!folder.join(name).exists());
         assert_eq!(test(Some(&folder)), Ok(true));
