@@ -1,11 +1,7 @@
-<<<<<<< HEAD
 use crate::{
     now, processes,
     theme::{Palette, Tokens},
 };
-=======
-use crate::{now, theme::Tokens};
->>>>>>> origin/main
 use gpui_kit::{
     Context, FontWeight, HighlightStyle, Hsla, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, StyledText, Task,
@@ -111,7 +107,6 @@ impl Render for MainView {
             window.on_next_frame(move |_, cx| cx.spawn(async move |_| settled(gate)).detach());
         }
 
-<<<<<<< HEAD
         let palette = Tokens::get().system(cx.theme().mode.is_dark()).clone();
         let page = match self.page {
             Page::Processes => self
@@ -144,10 +139,6 @@ impl MainView {
     fn now_page(&self, snapshot: Option<&Snapshot>, palette: &Palette) -> impl IntoElement + use<> {
         let tokens = Tokens::get();
         let palette = palette.clone();
-=======
-        let tokens = Tokens::get();
-        let palette = tokens.system(cx.theme().mode.is_dark()).clone();
->>>>>>> origin/main
         let sentence = now::sentence(snapshot, &self.texts);
         let block = now::block(snapshot, &self.texts);
         let readings = now::readings(snapshot, &self.texts);
@@ -356,10 +347,6 @@ impl MainView {
             .text_left()
             .p(px(40.))
             .gap(px(24.))
-<<<<<<< HEAD
-=======
-            .bg(palette.mica_flat)
->>>>>>> origin/main
             .text_color(palette.ink)
             .child(
                 v_flex()

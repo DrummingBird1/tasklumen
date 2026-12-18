@@ -8,11 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tasklumen_core::{
     history::{HistorySink, UserMark},
-<<<<<<< HEAD
     model::{Mono, Page, ProbeSource as _, Speed},
-=======
-    model::{Mono, ProbeSource as _, Speed},
->>>>>>> origin/main
     rules::{Frame, Thresholds, Verdict},
     sim::{SimProbe, Story},
 };
@@ -34,11 +30,8 @@ pub(crate) struct Args {
     /// `--demo <story>`: show a simulated PC instead of this one, for pictures and videos that
     /// show nothing of the PC they were made on. The stories are those of the tests.
     pub(crate) demo: Option<Story>,
-<<<<<<< HEAD
     /// `--page processes`: the page that opens first. The tray and the launcher ask for one.
     pub(crate) page: Page,
-=======
->>>>>>> origin/main
 }
 
 /// Where the window gets its data.
@@ -48,7 +41,6 @@ pub(crate) enum Source {
 }
 
 const DEMO: &str = "--demo";
-<<<<<<< HEAD
 const PAGE: &str = "--page";
 
 fn page(name: &str) -> Option<Page> {
@@ -58,8 +50,6 @@ fn page(name: &str) -> Option<Page> {
         _ => None,
     }
 }
-=======
->>>>>>> origin/main
 
 /// "cpu-hog" and "CpuHog" both name [`Story::CpuHog`].
 fn story(name: &str) -> Option<Story> {
@@ -80,14 +70,11 @@ impl Args {
                 parsed.startup_bench = true;
             } else if word == arg::SELF_CHECK {
                 parsed.self_check = true;
-<<<<<<< HEAD
             } else if word == PAGE {
                 if let Some(page) = args.peek().and_then(|next| page(next.to_str()?)) {
                     parsed.page = page;
                     args.next();
                 }
-=======
->>>>>>> origin/main
             } else if word == DEMO {
                 parsed.demo = args.peek().and_then(|next| story(next.to_str()?));
                 if parsed.demo.is_some() {
@@ -204,9 +191,6 @@ mod tests {
             Some(super::Story::CpuHog)
         );
         assert_eq!(parse(&["--demo", "nothing"]), Args::default());
-<<<<<<< HEAD
         assert_eq!(parse(&["--page", "processes"]).page, super::Page::Processes);
-=======
->>>>>>> origin/main
     }
 }
