@@ -134,10 +134,11 @@ Check ($line -and (Invoke-Line $line) -eq 0) 'QuietUninstallString ends with 0'
 # Setup cannot remove its own running file: Windows removes what is left at the next start.
 $atRestart = @((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' `
     -Name PendingFileRenameOperations -ErrorAction SilentlyContinue).PendingFileRenameOperations |
-    Where-Object { $_ } | ForEach-Object { $_ -replace '^\\\?\?\\', '' })
+    Where-Object { $_ } | ForEach-Object { $_ -replace '^(\*\d+)?\\\?\?\\', '' })
 $left = @(if (Test-Path $machine) { Get-ChildItem $machine -Recurse -Force | ForEach-Object FullName })
 $notPlanned = @($left | Where-Object { $_ -notin $atRestart })
 Write-Host "Left until the next start: $($left.Count), of which not planned: $($notPlanned -join ', ')"
+if ($notPlanned) { Write-Host "Planned: $($atRestart -join ', ')" }
 Check ($notPlanned.Count -eq 0) 'what is left goes at the next start'
 # There is no next start here.
 Remove-Item $machine -Recurse -Force -ErrorAction SilentlyContinue
