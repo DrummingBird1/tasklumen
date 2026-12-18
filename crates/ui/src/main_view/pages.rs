@@ -1,0 +1,396 @@
+//! The list of pages at the start of the window, and the page Processes (`system.md` 5.3 and 10).
+
+use super::MainView;
+use crate::{
+    processes::{self, Kind, Measure},
+    theme::{Palette, Tokens, TypeRole},
+};
+use gpui_kit::{
+    Context, InteractiveElement as _, IntoElement, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _,
+    component::{h_flex, v_flex},
+    div, px, uniform_list,
+};
+use std::rc::Rc;
+use tasklumen_core::model::{
+    Column, ColumnSet, Consumer, Demand, Page, RowRef, SignalSet, Snapshot, Surface,
+};
+
+/// The pages that are built. The others join the list when they are.
+const PAGES: [(Page, &str); 2] = [(Page::Now, "nav-now"), (Page::Processes, "nav-processes")];
+
+/// A row of the table, 32 high (`system.md` 10.5).
+const ROW: f32 = 32.;
+/// The width of the sorted column with its bars, and of a narrow one.
+const WIDE: f32 = 256.;
+const NARROW: f32 = 80.;
+/// The box of a number in the sorted column.
+const NUMBER: f32 = 80.;
+/// The margins at the start and the end (`system.md` 5.4).
+const M: f32 = 48.;
+const R: f32 = 40.;
+
+fn text(role: TypeRole) -> gpui_kit::Div {
+    div()
+        .font_family(role.family)
+        .font_weight(role.weight)
+        .text_size(role.size)
+        .line_height(role.line)
+}
+
+impl MainView {
+    /// Opens a page, and tells the probe what it shows from now on.
+    pub(super) fn show(&mut self, page: Page) {
+        self.page = page;
+        self.demand();
+    }
+
+    pub(super) fn demand(&self) {
+        let columns = match self.page {
+            Page::Processes => Measure::ALL
+                .iter()
+                .fold(ColumnSet::of(&[Column::Name]), |set, measure| {
+                    set.with(measure.column())
+                }),
+            _ => ColumnSet::EMPTY,
+        };
+        let rows = match self.page {
+            Page::Processes => processes::shown(self.source.latest().as_deref(), &self.table)
+                .into_iter()
+                .collect(),
+            _ => Default::default(),
+        };
+        self.source.set_demand(
+            Consumer::Window,
+            Demand {
+                surface: Surface::Visible,
+                page: self.page,
+                columns,
+                rows,
+                signals: SignalSet::EMPTY,
+            },
+        );
+    }
+
+    /// The list of pages: icon space, word, and a bar in the accent colour at the open one.
+    pub(super) fn pages(
+        &self,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let tokens = Tokens::get();
+        let body = tokens.role("body");
+        let open = self.page;
+        v_flex()
+            .w(px(184.))
+            .h_full()
+            .pt(px(4.))
+            .px(px(8.))
+            .gap(px(2.))
+            .children(PAGES.into_iter().map(|(page, id)| {
+                let selected = open == page;
+                let word = self.texts.text(id, &[]).unwrap_or_else(|| id.to_owned());
+                h_flex()
+                    .id(id)
+                    .h(px(36.))
+                    .px(px(10.))
+                    .gap(px(12.))
+                    .rounded(px(4.))
+                    .cursor_pointer()
+                    .font_family(body.family)
+                    .text_size(body.size)
+                    .font_weight(if selected { body.strong } else { body.weight })
+                    .text_color(if selected { palette.ink } else { palette.ink_2 })
+                    .when_selected(selected, palette)
+                    .hover(|style| style.bg(palette.well))
+                    .child(div().w(px(3.)).h(px(16.)).rounded(px(2.)).bg(if selected {
+                        palette.accent
+                    } else {
+                        gpui_kit::transparent_black()
+                    }))
+                    .child(word)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.show(page);
+                        cx.notify();
+                    }))
+            }))
+    }
+
+    /// The page Processes: a sentence about what is selected, the head with the totals, the rows.
+    pub(super) fn processes_page(
+        &self,
+        snapshot: Option<&Snapshot>,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let tokens = Tokens::get();
+        let (title, small, body, value) = (
+            tokens.role("title"),
+            tokens.role("small"),
+            tokens.role("body"),
+            tokens.role("value"),
+        );
+        let Some(table) = processes::table(snapshot, &self.table, &self.texts) else {
+            return v_flex()
+                .p(px(48.))
+                .child(
+                    text(body)
+                        .text_color(palette.ink_2)
+                        .child(self.texts.text("short-checking", &[]).unwrap_or_default()),
+                )
+                .into_any_element();
+        };
+        let table = Rc::new(table);
+        let heads = h_flex()
+            .w_full()
+            .h(px(56.))
+            .pl(px(M))
+            .pr(px(R))
+            .border_b_1()
+            .border_color(palette.rule_strong)
+            .child(
+                v_flex()
+                    .id("head-name")
+                    .flex_1()
+                    .min_w_0()
+                    .items_start()
+                    .pt(px(8.))
+                    .cursor_pointer()
+                    .child(
+                        text(small)
+                            .text_color(palette.ink_2)
+                            .child(table.name.clone()),
+                    )
+                    .child(text(value).child(table.count.clone()))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.table.sort = None;
+                        cx.notify();
+                    })),
+            )
+            .children(table.heads.iter().map(|head| {
+                let measure = head.measure;
+                // The sorted column writes its total where its numbers stand, on its band.
+                let column = v_flex()
+                    .id(head.name.clone())
+                    .flex_none()
+                    .h_full()
+                    .w(px(if head.sorted { WIDE } else { NARROW }))
+                    .pt(px(8.))
+                    .cursor_pointer();
+                let column = if head.sorted {
+                    column.bg(palette.well).items_start()
+                } else {
+                    column.items_end().hover(|style| style.bg(palette.well))
+                };
+                column
+                    .child(
+                        text(small)
+                            .text_color(palette.ink_2)
+                            .when_sorted(head.sorted)
+                            .font_weight(if head.sorted {
+                                small.strong
+                            } else {
+                                small.weight
+                            })
+                            .child(if head.sorted {
+                                format!("{} ↓", head.name)
+                            } else {
+                                head.name.clone()
+                            }),
+                    )
+                    .child(
+                        text(value)
+                            .font_weight(value.strong)
+                            .when_sorted(head.sorted)
+                            .child(head.total.clone()),
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.table.sort = Some(measure);
+                        cx.notify();
+                    }))
+            }));
+
+        let view = cx.entity().downgrade();
+        let rows_table = table.clone();
+        let colours = palette.clone();
+        let rows = uniform_list("processes", table.rows.len(), move |range, _, _| {
+            let palette = &colours;
+            range
+                .map(|at| {
+                    let row = &rows_table.rows[at];
+                    let id = row.id;
+                    let view = view.clone();
+                    let name = match row.kind {
+                        Kind::Section => text(body).font_weight(body.strong).child(format!(
+                            "{} {}",
+                            row.name,
+                            row.detail.clone().unwrap_or_default()
+                        )),
+                        _ => h_flex()
+                            .gap(px(8.))
+                            .min_w_0()
+                            .pl(px(if row.kind == Kind::Process { 28. } else { 0. }))
+                            .child(div().w(px(16.)).text_color(palette.ink_3).child(
+                                match row.open {
+                                    Some(true) => "▾",
+                                    Some(false) => "▸",
+                                    None => "",
+                                },
+                            ))
+                            .child(
+                                text(body)
+                                    .truncate()
+                                    .font_weight(if row.lit { body.strong } else { body.weight })
+                                    .child(row.name.clone()),
+                            )
+                            .children(
+                                row.detail.clone().map(|detail| {
+                                    text(small).text_color(palette.ink_3).child(detail)
+                                }),
+                            ),
+                    };
+                    let cells = row.cells.iter().zip(&rows_table.heads).map(|(cell, head)| {
+                        let number = text(body)
+                            .w(px(if head.sorted { NUMBER } else { NARROW }))
+                            .flex_none()
+                            .text_right()
+                            .font_weight(if cell.top { body.strong } else { body.weight })
+                            .text_color(if cell.zero {
+                                palette.ink_3
+                            } else {
+                                palette.ink
+                            })
+                            .child(if cell.partial {
+                                format!("{}+", cell.text)
+                            } else {
+                                cell.text.clone()
+                            });
+                        if !head.sorted {
+                            return h_flex().flex_none().w(px(NARROW)).child(number);
+                        }
+                        let bar = cell.bar.map(|share| {
+                            let face = if row.lit {
+                                div()
+                                    .bg(palette.lit)
+                                    .border_1()
+                                    .border_color(palette.lit_edge)
+                            } else if row.kind == Kind::Process {
+                                div().bg(palette.column_2)
+                            } else {
+                                div().bg(palette.column)
+                            };
+                            face.h(px(if row.kind == Kind::Process { 6. } else { 12. }))
+                                .w(px(((WIDE - NUMBER - 40.) * share).max(1.)))
+                        });
+                        h_flex()
+                            .flex_none()
+                            .w(px(WIDE))
+                            .h_full()
+                            .pr(px(12.))
+                            .gap(px(14.))
+                            .bg(palette.well)
+                            .child(number)
+                            .child(h_flex().flex_1().children(bar))
+                    });
+                    h_flex()
+                        .id(at)
+                        .w_full()
+                        .h(px(ROW))
+                        .pl(px(M))
+                        .pr(px(R))
+                        .when_row_selected(row.selected, palette)
+                        .when_section(row.kind == Kind::Section, palette)
+                        .child(h_flex().flex_1().min_w_0().overflow_hidden().child(name))
+                        .children(cells)
+                        .on_click(move |_, _, cx| {
+                            let _ = view.update(cx, |this, cx| {
+                                if let Some(id) = id {
+                                    this.choose(id);
+                                    cx.notify();
+                                }
+                            });
+                        })
+                })
+                .collect()
+        })
+        .w_full()
+        .flex_1();
+
+        v_flex()
+            .size_full()
+            .items_start()
+            .child(
+                text(title)
+                    .w_full()
+                    .text_left()
+                    .pl(px(M))
+                    .pr(px(R))
+                    .pt(px(24.))
+                    .pb(px(16.))
+                    .child(table.title.clone()),
+            )
+            .child(heads)
+            .child(rows)
+            .into_any_element()
+    }
+
+    /// A click on a row selects it. A click on a selected app opens or closes its processes.
+    fn choose(&mut self, id: RowRef) {
+        if self.table.selected == Some(id)
+            && let RowRef::App(group) = id
+            && !self.table.open.remove(&group)
+        {
+            self.table.open.insert(group);
+            self.demand();
+        }
+        self.table.selected = Some(id);
+    }
+}
+
+/// Small helpers that keep the drawing above readable.
+/// The text of a sorted head stands in the box of the numbers below it.
+trait Boxed: Sized {
+    fn when_sorted(self, sorted: bool) -> Self;
+}
+
+impl<E: gpui_kit::Styled> Boxed for E {
+    fn when_sorted(self, sorted: bool) -> Self {
+        if sorted {
+            self.w(px(NUMBER)).text_right()
+        } else {
+            self
+        }
+    }
+}
+
+trait Marks: Sized {
+    fn when_selected(self, selected: bool, palette: &Palette) -> Self;
+    fn when_row_selected(self, selected: bool, palette: &Palette) -> Self;
+    fn when_section(self, section: bool, palette: &Palette) -> Self;
+}
+
+impl<E: gpui_kit::Styled> Marks for E {
+    fn when_selected(self, selected: bool, palette: &Palette) -> Self {
+        if selected {
+            self.bg(palette.well)
+        } else {
+            self
+        }
+    }
+
+    fn when_row_selected(self, selected: bool, palette: &Palette) -> Self {
+        if selected {
+            self.bg(palette.raise)
+        } else {
+            self
+        }
+    }
+
+    fn when_section(self, section: bool, palette: &Palette) -> Self {
+        if section {
+            self.border_t_1().border_color(palette.rule)
+        } else {
+            self
+        }
+    }
+}

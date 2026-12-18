@@ -16,3 +16,6 @@ Nothing has been released yet.
   picture of the apps or of the last minute. The app the sentence names is lit.
 - The colours and type of the design, in light and dark as Windows is set.
 - `--demo <story>` shows a simulated PC instead of this one, for pictures that show nothing private.
+- A list of pages at the start of the window, and the page Processes: the apps by section, sorted by any
+  column with bars, the app of the finding lit, and an app's processes one click away.
+- `--page processes` opens the window on Processes.

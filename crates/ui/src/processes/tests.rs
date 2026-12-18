@@ -1,0 +1,79 @@
+use super::{Kind, Measure, View, table};
+use tasklumen_core::model::{Mono, ProbeSource, RowRef};
+use tasklumen_core::sim::{SimProbe, Story};
+use tasklumen_i18n::Texts;
+
+fn after(story: Story, seconds: u64) -> SimProbe {
+    let source = SimProbe::new(story, 7, 1_766_000_000);
+    let begins = source.begins().0;
+    for second in 0..=seconds {
+        source.pump(Mono(begins + second * 1000));
+    }
+    source
+}
+
+#[test]
+fn the_largest_app_comes_first_and_is_lit() {
+    let texts = Texts::english();
+    let source = after(Story::CpuHog, 40);
+    let snapshot = source.latest();
+    let view = View {
+        sort: Some(Measure::Processor),
+        ..View::default()
+    };
+    let table = table(snapshot.as_deref(), &view, &texts).unwrap();
+    assert_eq!(table.rows[0].kind, Kind::Section);
+    let first = &table.rows[1];
+    assert_eq!(first.name, "Lanternfish Video");
+    assert!(first.lit);
+    assert!(first.cells[0].top);
+    assert_eq!(first.cells[0].bar, Some(1.));
+    assert!(table.heads[0].sorted);
+    assert!(table.title.ends_with("of memory."), "{}", table.title);
+}
+
+#[test]
+fn an_opened_app_shows_its_processes_and_a_selection_changes_the_title() {
+    let texts = Texts::english();
+    let source = after(Story::MemoryPressure, 10);
+    let snapshot = source.latest();
+    let apps = snapshot.as_ref().unwrap().apps.data.value().unwrap();
+    let group = apps.iter().find(|group| group.members.len() > 1).unwrap();
+    let mut view = View::default();
+    view.open.insert(group.id);
+    view.selected = Some(RowRef::App(group.id));
+    let table = table(snapshot.as_deref(), &view, &texts).unwrap();
+    let at = table
+        .rows
+        .iter()
+        .position(|row| row.id == Some(RowRef::App(group.id)))
+        .unwrap();
+    assert_eq!(table.rows[at].open, Some(true));
+    assert!(table.rows[at].selected);
+    let members = table.rows[at + 1..]
+        .iter()
+        .take_while(|row| row.kind == Kind::Process)
+        .count();
+    assert_eq!(members, group.members.len());
+    assert!(
+        table.title.contains(&texts.title(&group.title)),
+        "{}",
+        table.title
+    );
+}
+
+#[test]
+fn every_number_is_written_and_nothing_above_zero_is_zero() {
+    assert_eq!(Measure::Memory.text(1024. * 1024.), "0.01 GB");
+    assert_eq!(Measure::Processor.text(0.0001), "0.1%");
+    assert_eq!(Measure::Processor.text(0.), "0");
+    assert_eq!(Measure::Memory.text(4.1 * 1024. * 1024. * 1024.), "4.10 GB");
+    let texts = Texts::english();
+    let source = after(Story::Calm, 5);
+    let snapshot = source.latest();
+    let table = table(snapshot.as_deref(), &View::default(), &texts).unwrap();
+    for row in table.rows.iter().filter(|row| row.kind != Kind::Section) {
+        assert_eq!(row.cells.len(), table.heads.len());
+        assert!(row.cells.iter().all(|cell| !cell.text.is_empty()));
+    }
+}

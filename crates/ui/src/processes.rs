@@ -1,0 +1,402 @@
+//! What the page Processes shows, made from a snapshot (`system.md` 10): a sentence about what is
+//! selected, the head of the table with the totals, and the rows by section.
+
+use std::collections::HashSet;
+use tasklumen_core::model::{
+    AppGroup, Column, GroupId, ProcId, ProcRow, RowRef, Section, Sig, Snapshot, Sum,
+};
+use tasklumen_core::rules::{Arg, ArgName};
+use tasklumen_i18n::{Texts, Value};
+
+use crate::now::MISSING;
+
+/// The columns of numbers, in their order on the page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Measure {
+    Processor,
+    Memory,
+    Disk,
+    Network,
+    Graphics,
+}
+
+impl Measure {
+    pub(crate) const ALL: [Self; 5] = [
+        Self::Processor,
+        Self::Memory,
+        Self::Disk,
+        Self::Network,
+        Self::Graphics,
+    ];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Processor => "resource-processor",
+            Self::Memory => "resource-memory",
+            Self::Disk => "resource-disk",
+            Self::Network => "resource-network",
+            Self::Graphics => "resource-graphics",
+        }
+    }
+
+    /// What the probe has to read for it.
+    pub(crate) fn column(self) -> Column {
+        match self {
+            Self::Processor => Column::Cpu,
+            Self::Memory => Column::Memory,
+            Self::Disk => Column::Disk,
+            Self::Network => Column::Network,
+            Self::Graphics => Column::Gpu,
+        }
+    }
+
+    /// The number of a process, in the unit of the column.
+    fn of_process(self, row: &ProcRow) -> Sig<f32> {
+        match self {
+            Self::Processor => row.cpu.map(|cpu| cpu.get()),
+            Self::Memory => Sig::Value(row.ws_private as f32),
+            Self::Disk => row.disk.map(|disk| disk.total()),
+            Self::Network => row.net.map(|net| net.total()),
+            Self::Graphics => row.gpu.map(|gpu| gpu.load.get()),
+        }
+    }
+
+    /// The number of an app, and whether some of its processes could not be read.
+    fn of_group(self, group: &AppGroup) -> (Sig<f32>, bool) {
+        fn of<T: Copy>(sum: &Sum<T>, get: impl Fn(T) -> f32) -> (Sig<f32>, bool) {
+            (sum.value.map(get), sum.partial)
+        }
+        let sum = &group.sum;
+        match self {
+            Self::Processor => of(&sum.cpu, |cpu| cpu.get()),
+            Self::Memory => (Sig::Value(sum.ws_private as f32), false),
+            Self::Disk => of(&sum.disk, |disk| disk.total()),
+            Self::Network => of(&sum.net, |net| net.total()),
+            Self::Graphics => of(&sum.gpu, |gpu| gpu.load.get()),
+        }
+    }
+
+    /// As the table writes it (`system.md` 10.5): memory in GB with two decimals, the others with
+    /// one. Something that is not 0 is never written as 0.
+    fn text(self, value: f32) -> String {
+        if value <= 0. {
+            return "0".to_owned();
+        }
+        match self {
+            Self::Processor | Self::Graphics => format!("{:.1}%", (value * 100.).max(0.1)),
+            Self::Memory => format!("{:.2} GB", (value / GIB).max(0.01)),
+            Self::Disk => format!("{:.1} MB/s", (value / MIB).max(0.1)),
+            Self::Network => format!("{:.1} Mbps", (value * 8. / 1e6).max(0.1)),
+        }
+    }
+}
+
+const GIB: f32 = 1024. * 1024. * 1024.;
+const MIB: f32 = 1024. * 1024.;
+
+/// How the user has set the table up.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct View {
+    /// `None`: by name.
+    pub(crate) sort: Option<Measure>,
+    pub(crate) selected: Option<RowRef>,
+    /// Apps whose processes are shown.
+    pub(crate) open: HashSet<GroupId>,
+}
+
+impl Default for View {
+    fn default() -> Self {
+        Self {
+            sort: Some(Measure::Memory),
+            selected: None,
+            open: HashSet::new(),
+        }
+    }
+}
+
+/// One number of a row.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Cell {
+    pub(crate) text: String,
+    /// From 0 to 1 of the largest app in the list, for the bar. `None`: no bar.
+    pub(crate) bar: Option<f32>,
+    /// The largest app of the column: written in 700.
+    pub(crate) top: bool,
+    pub(crate) zero: bool,
+    /// Some processes could not be read, so the real number may be higher.
+    pub(crate) partial: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Kind {
+    /// The name of a section: Apps, Background, Windows.
+    Section,
+    App,
+    /// A process inside an opened app.
+    Process,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Row {
+    pub(crate) kind: Kind,
+    /// What a click selects. `None` for a section.
+    pub(crate) id: Option<RowRef>,
+    pub(crate) name: String,
+    /// The number of processes, a PID or a state.
+    pub(crate) detail: Option<String>,
+    /// For an app with more than one process: whether they are shown.
+    pub(crate) open: Option<bool>,
+    pub(crate) cells: Vec<Cell>,
+    /// The app of the finding.
+    pub(crate) lit: bool,
+    pub(crate) selected: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Head {
+    pub(crate) measure: Measure,
+    pub(crate) name: String,
+    pub(crate) total: String,
+    pub(crate) sorted: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Table {
+    /// "Northwind Browser is using 4.1 GB of memory in 23 processes."
+    pub(crate) title: String,
+    pub(crate) name: String,
+    /// "142 processes".
+    pub(crate) count: String,
+    pub(crate) heads: Vec<Head>,
+    pub(crate) rows: Vec<Row>,
+}
+
+pub(crate) fn table(snapshot: Option<&Snapshot>, view: &View, texts: &Texts) -> Option<Table> {
+    let snapshot = snapshot?;
+    let procs = snapshot.procs.data.value()?;
+    let apps = snapshot.apps.data.value()?;
+    let text =
+        |id: &str, args: &[(&str, Value)]| texts.text(id, args).unwrap_or_else(|| id.to_owned());
+    let count = |n: usize| Value::Number(n as f64);
+    // Network per app needs the service. Without it the column would be dashes only.
+    let measures: Vec<Measure> = Measure::ALL
+        .into_iter()
+        .filter(|measure| {
+            *measure != Measure::Network
+                || apps
+                    .iter()
+                    .any(|group| group.sum.net.value.value().is_some())
+        })
+        .collect();
+    let lit = snapshot
+        .verdict
+        .as_deref()
+        .filter(|verdict| !verdict.ended)
+        .and_then(|verdict| verdict.headline.as_ref())
+        .and_then(|finding| match finding.args.get(ArgName::App) {
+            Some(Arg::App { group, .. }) => Some(*group),
+            _ => None,
+        });
+
+    // The scale of each column comes from its largest app.
+    let largest = |measure: Measure| {
+        apps.iter()
+            .filter_map(|group| measure.of_group(group).0.value().copied())
+            .fold(0., f32::max)
+    };
+    let scales: Vec<f32> = measures.iter().map(|measure| largest(*measure)).collect();
+    let cell = |at: usize, value: (Sig<f32>, bool), bar: bool| {
+        let measure = measures[at];
+        match value.0 {
+            Sig::Value(number) => Cell {
+                text: measure.text(number),
+                bar: (bar && scales[at] > 0.).then(|| (number / scales[at]).clamp(0., 1.)),
+                top: number > 0. && number >= scales[at],
+                zero: number <= 0.,
+                partial: value.1,
+            },
+            Sig::Unavailable(_) => Cell {
+                text: MISSING.to_owned(),
+                bar: None,
+                top: false,
+                zero: false,
+                partial: false,
+            },
+        }
+    };
+    let key = |value: (Sig<f32>, bool)| value.0.value().copied().unwrap_or(-1.);
+
+    let mut rows = Vec::new();
+    for (section, id) in [
+        (Section::App, "processes-group-apps"),
+        (Section::Background, "processes-group-background"),
+        (Section::Windows, "processes-group-windows"),
+    ] {
+        let mut groups: Vec<&AppGroup> = apps
+            .iter()
+            .filter(|group| group.section == section)
+            .collect();
+        if groups.is_empty() {
+            continue;
+        }
+        match view.sort {
+            Some(measure) => {
+                groups.sort_by(|a, b| key(measure.of_group(b)).total_cmp(&key(measure.of_group(a))))
+            }
+            None => groups.sort_by_key(|group| texts.title(&group.title).to_lowercase()),
+        }
+        rows.push(Row {
+            kind: Kind::Section,
+            id: None,
+            name: text(id, &[]),
+            detail: Some(format!("({})", groups.len())),
+            open: None,
+            cells: Vec::new(),
+            lit: false,
+            selected: false,
+        });
+        for group in groups {
+            let members = group.members.len();
+            let open = view.open.contains(&group.id);
+            let id = RowRef::App(group.id);
+            rows.push(Row {
+                kind: Kind::App,
+                id: Some(id),
+                name: texts.title(&group.title),
+                detail: state(group, procs, texts)
+                    .or_else(|| (members > 1).then(|| format!("({members})"))),
+                open: (members > 1).then_some(open),
+                cells: (0..measures.len())
+                    .map(|at| cell(at, measures[at].of_group(group), true))
+                    .collect(),
+                lit: lit == Some(group.id),
+                selected: view.selected == Some(id),
+            });
+            if open {
+                let mut members: Vec<&ProcRow> = group
+                    .members
+                    .iter()
+                    .filter_map(|member| procs.get(*member))
+                    .collect();
+                if let Some(measure) = view.sort {
+                    members.sort_by(|a, b| {
+                        key((measure.of_process(b), false))
+                            .total_cmp(&key((measure.of_process(a), false)))
+                    });
+                }
+                for member in members {
+                    let id = RowRef::Process(member.id);
+                    rows.push(Row {
+                        kind: Kind::Process,
+                        id: Some(id),
+                        name: member.name.to_string(),
+                        detail: Some(format!("PID {}", member.id.pid)),
+                        open: None,
+                        cells: (0..measures.len())
+                            .map(|at| cell(at, (measures[at].of_process(member), false), true))
+                            .collect(),
+                        lit: false,
+                        selected: view.selected == Some(id),
+                    });
+                }
+            }
+        }
+    }
+
+    let heads = measures
+        .iter()
+        .map(|measure| {
+            let total: Option<f32> = match measure {
+                Measure::Processor => snapshot
+                    .cpu
+                    .data
+                    .value()
+                    .and_then(|cpu| cpu.total.value().map(|total| total.get())),
+                Measure::Memory => snapshot
+                    .mem
+                    .data
+                    .value()
+                    .map(|mem| mem.total.saturating_sub(mem.available) as f32),
+                _ => {
+                    let values: Vec<f32> = apps
+                        .iter()
+                        .filter_map(|group| measure.of_group(group).0.value().copied())
+                        .collect();
+                    (!values.is_empty()).then(|| values.iter().sum())
+                }
+            };
+            Head {
+                measure: *measure,
+                name: text(measure.name(), &[]),
+                total: total.map_or(MISSING.to_owned(), |total| measure.text(total)),
+                sorted: view.sort == Some(*measure),
+            }
+        })
+        .collect();
+
+    let size = |bytes: u64| Value::Text(texts.units().bytes(bytes));
+    let title = match view.selected {
+        Some(RowRef::App(id)) if let Some(group) = apps.group(id) => text(
+            "processes-selected",
+            &[
+                ("count", count(group.members.len())),
+                ("app", Value::Text(texts.title(&group.title))),
+                ("size", size(group.sum.ws_private)),
+            ],
+        ),
+        Some(RowRef::Process(id)) if let Some(row) = procs.get(id) => text(
+            "processes-selected-one",
+            &[
+                ("name", Value::Text(row.name.to_string())),
+                ("pid", Value::Number(f64::from(row.id.pid))),
+                ("size", size(row.ws_private)),
+            ],
+        ),
+        _ => {
+            let memory: u64 = procs.rows.iter().map(|row| row.ws_private).sum();
+            text(
+                "processes-none",
+                &[("count", count(procs.rows.len())), ("size", size(memory))],
+            )
+        }
+    };
+    Some(Table {
+        title,
+        name: text("processes-name", &[]),
+        count: text("processes-count", &[("count", count(procs.rows.len()))]),
+        heads,
+        rows,
+    })
+}
+
+/// "Not responding", "Paused" or "Efficiency mode", if all of the app is in that state.
+fn state(
+    group: &AppGroup,
+    procs: &tasklumen_core::model::ProcSnapshot,
+    texts: &Texts,
+) -> Option<String> {
+    use tasklumen_core::model::{Eco, ProcState};
+    let lead = procs.get(group.lead)?;
+    let id = match (lead.state, lead.eco) {
+        (ProcState::NotResponding, _) => "processes-state-not-responding",
+        (ProcState::Suspended, _) => "processes-state-paused",
+        (_, Sig::Value(Eco::EfficiencyMode)) => "processes-state-efficiency",
+        _ => return None,
+    };
+    texts.text(id, &[])
+}
+
+/// The processes that the table needs the expensive columns for: those of opened apps.
+pub(crate) fn shown(snapshot: Option<&Snapshot>, view: &View) -> Vec<ProcId> {
+    let Some(apps) = snapshot.and_then(|snapshot| snapshot.apps.data.value()) else {
+        return Vec::new();
+    };
+    view.open
+        .iter()
+        .filter_map(|id| apps.group(*id))
+        .flat_map(|group| group.members.iter().copied())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests;
