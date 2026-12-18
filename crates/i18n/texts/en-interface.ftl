@@ -1,0 +1,269 @@
+### Tasklumen, texts of the interface that stand in the pictures and in no other document.
+### The sentences are in rules.md 6.2, everything below a sentence is in proof.md. Where this file and proof.md differ, proof.md wins.
+### Style: short, plain, sentence case, no exclamation mark, no blame. A button says what happens when it is pressed.
+### Values arrive formatted, with their unit. $count is a number, for the plural.
+
+## Navigation and title bar
+
+nav-now = Now
+nav-processes = Processes
+nav-performance = Performance
+nav-history = App history
+nav-startup = Startup apps
+nav-users = Users
+nav-details = Details
+nav-services = Services
+nav-settings = Settings
+nav-fold = Show only icons
+nav-unfold = Show names
+search = Search processes
+search-history = Search apps
+search-startup = Search startup apps
+search-users = Search users
+search-services = Search services
+search-settings = Search settings
+search-short = Search
+search-clear = Clear search
+window-minimize = Minimize
+window-maximize = Maximize
+window-restore = Restore
+window-close = Close
+
+## Resources. The same five words everywhere.
+
+resource-processor = Processor
+resource-memory = Memory
+resource-disk = Disk
+resource-network = Network
+resource-graphics = Graphics
+
+## Now
+
+also = Also:
+now-others = all others
+now-free = free
+now-recommended = recommended
+now-now = now
+now-ago = { $seconds } s ago
+now-hour = The last hour, minute by minute
+now-hour-event = { $time } { $title }, { $length }
+now-asked = Asked. { $app } may be waiting for your answer.
+now-closed = { $app } has closed.
+evidence-open = Show what was measured
+evidence-title = What was measured
+evidence-reading = Reading
+evidence-value = Value
+evidence-limit = Limit
+evidence-held = Held for
+
+
+## The pictures on Now: their headings, and the words at a line. line-busy, line-low, line-slow and line-full are in proof.md 11.
+
+chart-speed = Speed in the last minute
+chart-network = The network in the last minute
+chart-network-loss = Data sent again in the last minute
+chart-interrupts = Signals from hardware in the last minute
+chart-latency = Time for each request in the last minute
+chart-graphics = The graphics card in the last minute
+chart-graphics-memory = Graphics memory
+chart-memory-since = Memory of { $app } since { $time }
+chart-space = Free space on drive { $drive }
+line-normal-speed = Normal speed
+line-interrupts = Too many from here: { $limit }
+line-loss = Unreliable from here: { $limit }
+device-disk = Disk { $drive }
+
+## One minute is recorded
+
+now-recording = { $count } of { $total } seconds recorded
+now-recording-stop = Stop
+now-recording-show = Show the recording
+now-recording-save = Save as a file
+
+## Cooling tips, the page behind the button of throttle-heat
+
+cooling-title = Cooling tips
+cooling-surface = Put the PC on a hard, flat surface, so that air can get in.
+cooling-vents = Clean the dust from the vents.
+cooling-fan = Check that the fan is turning.
+cooling-apps = Close the busiest apps until the PC has cooled down.
+
+## Processes
+
+processes-count = { $count ->
+    [one] { $count } process
+   *[other] { $count } processes
+}
+processes-none = { $count ->
+    [one] { $count } process is using { $size } of memory.
+   *[other] { $count } processes are using { $size } of memory.
+}
+processes-selected = { $count ->
+    [one] { $app } is using { $size } of memory.
+   *[other] { $app } is using { $size } of memory in { $count } processes.
+}
+processes-selected-one = { $name } (PID { $pid }) is using { $size } of memory.
+processes-selected-many = { $count } apps are using { $size } of memory together.
+processes-found = { $count ->
+    [0] Nothing matches “{ $text }”.
+    [one] { $count } process matches “{ $text }”.
+   *[other] { $count } processes match “{ $text }”.
+}
+processes-hits = { $hits } of { $total }
+processes-show-all = Show all { $count } processes
+processes-ask-close = Ask to close
+processes-ask-close-many = Ask { $count } apps to close
+processes-ask-none = It has no window that could close.
+processes-ask-not = Tasklumen cannot ask this app to close.
+processes-end = End task
+processes-end-many = End { $count } tasks
+processes-run = Run new task
+processes-columns = Choose columns
+processes-part-of-windows = Part of Windows
+processes-name = Name
+processes-group-apps = Apps
+processes-group-background = Background
+processes-group-windows = Windows
+processes-more = { $count } more, each under { $size }
+processes-shared = Drivers and shared memory
+role-page = Page
+role-extension = Extension
+role-graphics = Graphics
+role-network = Network
+role-storage = Storage
+role-audio = Sound
+role-video = Video
+role-printing = Printing
+role-crash-reports = Crash reports
+role-helper = Helper
+processes-state-efficiency = Efficiency mode
+processes-state-paused = Paused
+processes-state-not-responding = Not responding
+processes-state-update = Installing an update
+
+## The menu of a row, and the question before "End task"
+
+menu-ask-close = Ask to close
+menu-end = End task
+menu-end-tree = End task and everything it started
+menu-efficiency-on = Turn on efficiency mode
+menu-efficiency-off = Turn off efficiency mode
+menu-details = Show details
+menu-file = Open file location
+menu-copy = Copy name and PID
+end-title = End { $app }?
+end-title-many = End { $count } tasks?
+end-text = It cannot ask you to save. Unsaved work is lost.
+end-text-many = They cannot ask you to save. Unsaved work is lost.
+end-text-windows = This is part of Windows. Windows may stop working or restart.
+end-cancel = Cancel
+end-failed = { $app } could not be ended. Windows does not allow this.
+
+## A value that cannot be read: a dash, and these words on hover, on focus and for the screen reader
+
+missing-title = { $reading } cannot be read
+missing-not-sampled = Measuring
+missing-not-supported = Not available on this PC
+missing-needs-service = Needs the Tasklumen service
+missing-access-denied = Windows does not allow this
+missing-source-failed = Could not be read
+missing-paused = Paused to save power
+missing-partial-title = At least { $value }
+missing-partial = { $count ->
+    [one] { $count } process cannot be read: { $reason }
+   *[other] { $count } processes cannot be read: { $reason }
+}
+
+## Performance
+
+range-minute = 1 minute
+range-ten-minutes = 10 minutes
+range-hour = 1 hour
+range-day = 24 hours
+performance-stat = Lowest { $low }, average { $mean }, highest { $high }
+performance-busiest = Busiest right now
+performance-show-processes = Show in Processes
+performance-cores = { $cores } cores, two threads each
+performance-cores-plain = { $cores } cores
+performance-cores-fast = { $cores } fast cores
+performance-cores-efficient = { $cores } efficient cores
+performance-cores-note = The line above a column is the highest load of the last minute.
+performance-nothing = No reading in this time
+performance-network-service = Which app uses the network can be shown only with the Tasklumen service.
+performance-wifi = Show Wi-Fi name and signal
+performance-map = What is in memory
+performance-map-rest = { $count } more
+performance-map-free = Free
+performance-map-shared = Drivers, shared
+fact-speed = Speed
+fact-base-speed = Base speed
+fact-processes = Processes
+fact-threads = Threads
+fact-handles = Handles
+fact-uptime = Running for
+fact-cache = Cache L1, L2, L3
+fact-temperature = Temperature
+fact-available = Available
+fact-cached = Cached
+fact-committed = Committed
+fact-read-back = Read back from disk
+fact-paged-pool = Paged pool
+fact-non-paged-pool = Non-paged pool
+fact-slots = Slots used
+fact-answer-time = Answer time
+fact-free-space = Free space
+fact-type = Type
+fact-read = Read
+fact-written = Written
+fact-in-use = In use
+fact-received = Received
+fact-sent = Sent
+fact-link-speed = Speed of the link
+fact-adapter = Adapter
+fact-ipv4 = IPv4 address
+fact-ipv6 = IPv6 address
+fact-graphics-memory = Graphics memory
+fact-fan = Fan
+fact-power = Power
+value-of = { $value } of { $total }
+value-per-second = { $count } per second
+value-active = { $pct } busy
+value-uptime = { $days } days { $hours } h
+
+## Themes, in Settings. The names of the six further themes are names and are not translated.
+
+theme-title = Theme
+theme-windows = Same as Windows
+theme-light = Light
+theme-dark = Dark
+theme-accent = Use the accent color of Windows
+theme-contrast = A contrast theme of Windows is on. It is used instead of this choice.
+theme-replaced = { $count ->
+    [one] { $count } color was replaced, because it was hard to read: { $names }
+   *[other] { $count } colors were replaced, because they were hard to read: { $names }
+}
+theme-refused = This file is not a Tasklumen theme.
+
+## For the screen reader only
+
+a11y-column = { $app }, { $value }
+a11y-column-lit = { $app }, { $value }, named in the sentence
+a11y-others = All others together, { $value }
+a11y-free = Free, { $value }
+a11y-reading = { $resource }, { $value }
+a11y-reading-of = { $resource }, { $pct }, { $value } of { $total }
+a11y-reading-over = { $resource }, { $value }, above its mark of { $limit }
+a11y-series = { $title }. Now { $now }, lowest { $low }, highest { $high }.
+a11y-series-limit = { $title }. Now { $now }, lowest { $low }, highest { $high }. The mark is at { $limit }.
+a11y-hour = The last hour. { $count ->
+    [0] No minute was above the line.
+    [one] { $count } minute was above the line.
+   *[other] { $count } minutes were above the line.
+}
+a11y-tile = { $app }, { $value } of { $total }
+a11y-sorted = Sorted by { $column }, largest first
+a11y-sorted-up = Sorted by { $column }, smallest first
+
+## The names of groups that are parts of Windows
+title-shared-host = Service host ({ $count } services)
+title-virtual-machines = Virtual machines

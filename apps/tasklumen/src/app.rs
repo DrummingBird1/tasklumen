@@ -4,9 +4,16 @@ use crate::{
     startup,
 };
 use std::future::Ready;
+use std::sync::Arc;
 use std::time::Duration;
+use tasklumen_core::{
+    history::{HistorySink, UserMark},
+    model::{Mono, Speed},
+    rules::{Frame, Thresholds, Verdict},
+};
 use tasklumen_ipc::ids::Nonce;
 use tasklumen_ipc::names::arg;
+use tasklumen_probe::{LiveProbe, ProbeOptions};
 use tasklumen_ui::gpui_kit::{self, QuitMode, WindowingRequest};
 
 /// What the command line asked for.
@@ -59,6 +66,19 @@ pub(crate) fn run() {
     } else {
         startup::open_windows_task_manager
     });
+    // Its first snapshot is taken while the window opens (`contracts.md` 5.1, step 5).
+    let probe = match LiveProbe::start(ProbeOptions {
+        thresholds: Thresholds::default(),
+        history: Box::new(NoHistoryYet),
+        speed: Speed::default(),
+        on_session_end: Box::new(|| startup::end_process(0)),
+    }) {
+        Ok(probe) => Arc::new(probe),
+        Err(error) => {
+            eprintln!("Windows cannot be read: {error}");
+            startup::fail();
+        }
+    };
     // Without a graphics session at first, because a failure to create one then is an error that
     // can be handled. The default start panics.
     let app = gpui_kit::application()
@@ -73,13 +93,21 @@ pub(crate) fn run() {
         cx.on_app_quit(|_| -> Ready<()> { startup::end_process(0) })
             .detach();
         cx.spawn(async move |cx| {
-            if let Err(error) = main_window::open(args, cx).await {
+            if let Err(error) = main_window::open(args, probe, cx).await {
                 eprintln!("The window could not be opened: {error:#}");
                 startup::fail();
             }
         })
         .detach();
     });
+}
+
+/// The history follows in its own step. Until then nothing is kept.
+struct NoHistoryYet;
+
+impl HistorySink for NoHistoryYet {
+    fn push(&mut self, _: &Frame<'_>, _: &Verdict) {}
+    fn user_marked(&mut self, _: Mono, _: UserMark) {}
 }
 
 #[cfg(test)]

@@ -22,9 +22,11 @@ pub(crate) enum Mark {
     Window,
     View,
     FirstFrame,
+    /// The first frame with the real list of processes, processor and memory (`contracts.md` 5.3).
+    GateFrame,
 }
 
-const ALL: [Mark; 8] = [
+const ALL: [Mark; 9] = [
     Mark::Main,
     Mark::Platform,
     Mark::Run,
@@ -33,6 +35,7 @@ const ALL: [Mark; 8] = [
     Mark::Window,
     Mark::View,
     Mark::FirstFrame,
+    Mark::GateFrame,
 ];
 
 /// 100 ns units since Windows created this process; zero means not reached.

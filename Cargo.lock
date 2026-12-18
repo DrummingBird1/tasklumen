@@ -7094,7 +7094,9 @@ dependencies = [
  "parking_lot",
  "serde_json",
  "tasklumen-build",
+ "tasklumen-core",
  "tasklumen-ipc",
+ "tasklumen-probe",
  "tasklumen-ui",
  "windows 0.101.0",
 ]
@@ -7257,6 +7259,8 @@ name = "tasklumen-ui"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
+ "tasklumen-core",
+ "tasklumen-i18n",
 ]
 
 [[package]]

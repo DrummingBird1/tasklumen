@@ -4,9 +4,16 @@ use crate::{
     startup,
 };
 use gpui_renderer_d3d11::{Rendering, rendering};
-use std::time::{Duration, Instant};
+use std::{
+    cell::Cell,
+    rc::Rc,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+use tasklumen_core::model::{Consumer, ProbeSource};
+use tasklumen_probe::{LiveProbe, StartInfo};
 use tasklumen_ui::{
-    MainView,
+    MainView, Started, Texts,
     gpui_kit::{
         self, App, AppContext as _, AsyncApp, Bounds, GraphicalEnvironment, Task, TitlebarOptions,
         WindowBounds, WindowOptions, WindowingRequest, px, size,
@@ -14,7 +21,11 @@ use tasklumen_ui::{
 };
 
 /// Connects to the graphics system if that was not done yet, and opens the main window.
-pub(crate) async fn open(args: Args, cx: &mut AsyncApp) -> anyhow::Result<()> {
+pub(crate) async fn open(
+    args: Args,
+    probe: Arc<LiveProbe>,
+    cx: &mut AsyncApp,
+) -> anyhow::Result<()> {
     #[cfg(feature = "fault-switches")]
     crate::faults::before_graphics()?;
     let attach = cx.update(|cx| match cx.graphical_environment() {
@@ -23,22 +34,49 @@ pub(crate) async fn open(args: Args, cx: &mut AsyncApp) -> anyhow::Result<()> {
     });
     attach.await?;
     marks::reached(Mark::Attached);
+    probe.before_window_opens(Consumer::Window);
+    // The start is settled once (`contracts.md` 5.3). Only then may the probe do what would have
+    // made the start slower. It writes nothing yet: there is no folder for data before the
+    // settings come.
+    let settle = {
+        let probe = probe.clone();
+        let done = Rc::new(Cell::new(false));
+        move || {
+            if !done.replace(true) {
+                probe.settled(StartInfo::default());
+            }
+        }
+    };
+    let texts = Arc::new(Texts::english());
     let window = cx.update(|cx| {
         gpui_kit::open_window(options(args, cx), cx, |window, cx| {
             marks::reached(Mark::Window);
-            // A window that the user minimizes at once draws nothing, but it did open.
+            // A window that the user minimizes at once draws nothing, but it did open. After a first
+            // frame no gate frame comes while it is hidden.
+            let hidden = settle.clone();
             window
-                .observe_window_visibility(|visibility, _, _| {
+                .observe_window_visibility(move |visibility, _, _| {
                     if !visibility.is_visible() {
                         startup::settled();
+                        if marks::was_reached(Mark::FirstFrame) {
+                            hidden();
+                        }
                     }
                 })
                 .detach();
-            let first_frame = || {
-                marks::reached(Mark::FirstFrame);
-                startup::settled();
+            let started = Started {
+                first_frame: Box::new(|| {
+                    marks::reached(Mark::FirstFrame);
+                    // Something is on the screen: whatever goes wrong now is not a failed start.
+                    startup::settled();
+                }),
+                settled: Box::new(move |_| {
+                    marks::reached(Mark::GateFrame);
+                    settle();
+                }),
             };
-            let view = cx.new(|cx| MainView::new(first_frame, window, cx));
+            let source: Arc<dyn ProbeSource> = probe;
+            let view = cx.new(|cx| MainView::new(source, texts, started, window, cx));
             marks::reached(Mark::View);
             view
         })
@@ -71,11 +109,11 @@ fn options(args: Args, cx: &App) -> WindowOptions {
     }
 }
 
-/// Waits for the first frame and for the graphics driver, then prints one line of JSON.
+/// Waits for the gate frame and for the graphics driver, then prints one line of JSON.
 async fn report(cx: &mut AsyncApp) {
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(30)
-        && (!marks::was_reached(Mark::FirstFrame) || rendering() == Rendering::Starting)
+        && (!marks::was_reached(Mark::GateFrame) || rendering() == Rendering::Starting)
     {
         cx.background_executor()
             .timer(Duration::from_millis(50))

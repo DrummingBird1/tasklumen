@@ -9,5 +9,7 @@ extern crate gpui_kit as gpui;
 pub use gpui_kit;
 
 mod main_view;
+mod now;
 
-pub use main_view::MainView;
+pub use main_view::{Gate, MainView, Started};
+pub use tasklumen_i18n::Texts;
