@@ -1,7 +1,7 @@
-use crate::now;
+use crate::{now, theme::Tokens};
 use gpui_kit::{
-    Context, FontWeight, HighlightStyle, IntoElement, ParentElement as _, Render, Styled as _,
-    StyledText, Task, UnderlineStyle, Window,
+    Context, FontWeight, HighlightStyle, Hsla, IntoElement, ParentElement as _, Render,
+    Styled as _, StyledText, Task, UnderlineStyle, Window,
     component::{ActiveTheme as _, Theme, h_flex, v_flex},
     div, px,
 };
@@ -103,47 +103,57 @@ impl Render for MainView {
             window.on_next_frame(move |_, cx| cx.spawn(async move |_| settled(gate)).detach());
         }
 
-        let theme = cx.theme();
+        let tokens = Tokens::get();
+        let palette = tokens.system(cx.theme().mode.is_dark());
         let sentence = now::sentence(snapshot, &self.texts);
         let readings = now::readings(snapshot, &self.texts);
+        // The steps of size and the page of `system.md` 7 come with the page Now.
+        let words = tokens.role("sentence-40");
+        let name = tokens.role("small");
+        let value = tokens.role("value-l");
         v_flex()
             .size_full()
             .items_start()
             .text_left()
             .p(px(40.))
             .gap(px(24.))
-            .bg(theme.background)
-            .text_color(theme.foreground)
+            .bg(palette.mica_flat)
+            .text_color(palette.ink)
             .child(
                 v_flex()
                     .w_full()
                     .items_start()
-                    .text_size(px(36.))
-                    .line_height(px(44.))
-                    .children(
-                        sentence
-                            .paragraphs
-                            .iter()
-                            .map(|spans| div().w_full().child(paragraph(spans))),
-                    ),
+                    .font_family(words.family)
+                    .font_weight(words.weight)
+                    .text_size(words.size)
+                    .line_height(words.line)
+                    .children(sentence.paragraphs.iter().map(|spans| {
+                        div()
+                            .w_full()
+                            .child(paragraph(spans, words.strong, palette.rule_strong))
+                    })),
             )
             .child(div().flex_grow(1.))
             .child(
                 h_flex()
                     .gap(px(32.))
-                    .children(readings.into_iter().map(|(name, value)| {
+                    .children(readings.into_iter().map(|(label, reading)| {
                         v_flex()
                             .child(
                                 div()
-                                    .text_sm()
-                                    .text_color(theme.muted_foreground)
-                                    .child(name),
+                                    .font_family(name.family)
+                                    .text_size(name.size)
+                                    .line_height(name.line)
+                                    .text_color(palette.ink_3)
+                                    .child(label),
                             )
                             .child(
                                 div()
-                                    .text_xl()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(value),
+                                    .font_family(value.family)
+                                    .text_size(value.size)
+                                    .line_height(value.line)
+                                    .font_weight(value.strong)
+                                    .child(reading),
                             )
                     })),
             )
@@ -151,8 +161,8 @@ impl Render for MainView {
 }
 
 /// One paragraph of the sentence. The subject, the word for a resource and the name of an app are
-/// weight 600; a resource also has a thin line (`system.md` 7).
-fn paragraph(spans: &Vec<tasklumen_i18n::Span>) -> StyledText {
+/// strong; a resource also has a thin line (`system.md` 7).
+fn paragraph(spans: &[tasklumen_i18n::Span], strong: FontWeight, line: Hsla) -> StyledText {
     let mut text = String::new();
     let mut highlights = Vec::new();
     for span in spans {
@@ -161,12 +171,13 @@ fn paragraph(spans: &Vec<tasklumen_i18n::Span>) -> StyledText {
         if span.lit || span.res || span.app {
             let underline = span.res.then(|| UnderlineStyle {
                 thickness: px(1.),
+                color: Some(line),
                 ..Default::default()
             });
             highlights.push((
                 start..text.len(),
                 HighlightStyle {
-                    font_weight: Some(FontWeight::SEMIBOLD),
+                    font_weight: Some(strong),
                     underline,
                     ..Default::default()
                 },
