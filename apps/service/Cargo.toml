@@ -22,7 +22,7 @@ test = false
 tasklumen-core.workspace = true
 tasklumen-ipc.workspace = true
 # Only the part without the engine: see the feature `engine` of the crate.
-tasklumen-probe.workspace = true
+tasklumen-probe = { workspace = true, features = ["service"] }
 windows = { workspace = true, features = [
   "Wdk_Foundation",
   "Wdk_System_SystemInformation",

@@ -4,14 +4,22 @@
 //! without the threads of the engine and the crates that they need. The window reads the same things
 //! through the engine, so both sides agree on what may be touched.
 
+mod net;
+
 use crate::{
     late::suspend,
     nt::processes::ProcessList,
     security_list,
-    win::{Apartment, Process, services::Services, startup::known_folder},
+    win::{Apartment, Clock, Process, services::Services, startup::known_folder},
 };
-use std::{fs, os::windows::io::BorrowedHandle, sync::Arc};
-use tasklumen_core::model::{Mono, ProcId, Refusal, SecurityList};
+use net::Net;
+use std::{
+    collections::{HashMap, HashSet},
+    fs,
+    os::windows::io::BorrowedHandle,
+    sync::Arc,
+};
+use tasklumen_core::model::{Mono, ProcId, Refusal, SecurityList, Sig, Why};
 use windows::Win32::{
     Foundation::ERROR_FILE_NOT_FOUND, System::Threading::PROCESS_QUERY_LIMITED_INFORMATION,
     UI::Shell::FOLDERID_CommonStartup,
@@ -166,6 +174,120 @@ pub fn resume(process: BorrowedHandle<'_>) -> Result<(), Refusal> {
     suspend::resume(process).map_err(|_| Refusal::CheckFailed)
 }
 
+/// Bytes of one process. `None`: not counted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Bytes {
+    pub id: ProcId,
+    /// Read and written, since the process began.
+    pub disk: Option<[u64; 2]>,
+    /// Received and sent, since the network was counted.
+    pub net: Option<[u64; 2]>,
+}
+
+/// The counters of all processes at one moment.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Counted {
+    /// Empty if the processes could not be read.
+    pub processes: Vec<Bytes>,
+    /// Sends and receives since the last reading.
+    pub events: u64,
+    /// Those that Windows could not deliver, or that could not be understood.
+    pub lost_events: u32,
+}
+
+/// Reads the bytes that each process moves.
+///
+/// Disk: the counters that Windows keeps in the list of processes. Network: a session of event
+/// tracing named `Tasklumen-Net`, which only an administrator or a service may start. It runs
+/// only between [`Counters::count_net`] with `true` and with `false`.
+#[derive(Default)]
+pub struct Counters {
+    list: ProcessList,
+    net: Option<Net>,
+    /// Received and sent since the network was counted, for the processes that still run.
+    totals: HashMap<ProcId, [u64; 2]>,
+}
+
+impl Counters {
+    /// Whether Windows keeps disk counters for each process on this PC.
+    pub fn has_disk(&mut self) -> bool {
+        let own = std::process::id();
+        let list = self.list.read(Clock::Windows.now());
+        list.is_ok_and(|list| {
+            let row = list.rows.iter().find(|row| row.id.pid == own);
+            row.is_some_and(|row| matches!(row.disk, Sig::Value(_)))
+        })
+    }
+
+    /// Whether the network can be counted: it starts the session once and stops it.
+    pub fn has_net() -> bool {
+        Net::start().is_ok()
+    }
+
+    /// Starts or ends the network counters. A new start counts from zero.
+    pub fn count_net(&mut self, on: bool) -> Result<(), Refusal> {
+        match (on, self.net.is_some()) {
+            (true, false) => {
+                self.net = Some(Net::start().map_err(refused)?);
+                self.totals.clear();
+            }
+            (false, true) => {
+                self.net = None;
+                self.totals.clear();
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// `disk`: whether to fill in the disk counters.
+    pub fn read(&mut self, disk: bool) -> Counted {
+        let taken = self.net.as_mut().map(Net::take).unwrap_or_default();
+        let Ok(list) = self.list.read(Clock::Windows.now()) else {
+            return Counted {
+                events: taken.events,
+                lost_events: taken.lost,
+                ..Counted::default()
+            };
+        };
+        let by_pid: HashMap<u32, ProcId> =
+            list.rows.iter().map(|row| (row.id.pid, row.id)).collect();
+        // The bytes go to the process that has the number now. One that ended in between loses
+        // its last bytes; one that was new in between gets them.
+        for (pid, moved) in &taken.bytes {
+            if let Some(id) = by_pid.get(pid) {
+                let total = self.totals.entry(*id).or_default();
+                for (sum, more) in total.iter_mut().zip(moved) {
+                    *sum = sum.saturating_add(*more);
+                }
+            }
+        }
+        let running: HashSet<ProcId> = by_pid.values().copied().collect();
+        self.totals.retain(|id, _| running.contains(id));
+        let is_counting_net = self.net.is_some();
+        let processes = list.rows.iter().map(|row| Bytes {
+            id: row.id,
+            disk: match row.disk {
+                Sig::Value(transfer) if disk => Some([transfer.read, transfer.write]),
+                _ => None,
+            },
+            net: is_counting_net.then(|| self.totals.get(&row.id).copied().unwrap_or_default()),
+        });
+        Counted {
+            processes: processes.collect(),
+            events: taken.events,
+            lost_events: taken.lost,
+        }
+    }
+}
+
+fn refused(why: Why) -> Refusal {
+    match why {
+        Why::AccessDenied => Refusal::NotAllowedByAcl,
+        _ => Refusal::CheckFailed,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -194,5 +316,23 @@ mod tests {
         assert_eq!(check("EventLog", None), Err(Refusal::CoreWindows));
         assert_eq!(check("WinDefend", None), Err(Refusal::SecuritySoftware));
         assert_eq!(check("Spooler", None), Ok(()));
+    }
+
+    #[test]
+    fn the_disk_is_counted_only_when_asked() {
+        let mut counters = Counters::default();
+        let has_disk = counters.has_disk();
+        let own = std::process::id();
+        let counted = counters.read(true);
+        let me = counted
+            .processes
+            .iter()
+            .find(|bytes| bytes.id.pid == own)
+            .unwrap();
+        assert_eq!(me.disk.is_some(), has_disk);
+        assert_eq!(me.net, None);
+        let counted = counters.read(false);
+        assert!(counted.processes.iter().all(|bytes| bytes.disk.is_none()));
+        assert_eq!(counted.events, 0);
     }
 }

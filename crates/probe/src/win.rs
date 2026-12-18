@@ -49,6 +49,9 @@ pub(crate) mod services;
 pub(crate) mod sessions;
 /// What Windows starts when somebody signs in.
 pub(crate) mod startup;
+/// Sessions of event tracing, for the service.
+#[cfg(feature = "service")]
+pub(crate) mod trace;
 
 #[cfg(test)]
 pub(crate) use {clock::TestClock, thread::process_cycles};

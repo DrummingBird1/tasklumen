@@ -17,6 +17,7 @@ pub(crate) mod query;
 pub(crate) mod sampling;
 /// The Security Center of Windows.
 pub(crate) mod security;
+#[cfg(feature = "service")]
 pub(crate) mod suspend;
 
 use crate::win::{OrWhy, why, wide};

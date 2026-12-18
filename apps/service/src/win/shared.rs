@@ -1,24 +1,39 @@
 //! The lists and checks of the crate that the window reads with as well: what may be touched is
 //! decided in one place for both.
 //!
-//! Only the part of `tasklumen-probe` without its engine is in the service. The counters of each
-//! process are not connected yet, so none are offered.
+//! Only the part of `tasklumen-probe` without its engine is in the service, with its feature
+//! `service` for the network counters.
 
 use crate::os::{Failure, Listed, Name, Service, StartupEntry};
 use crate::probe::{Probe, Reading, Rights};
 use std::ffi::OsString;
 use std::os::windows::io::AsHandle;
+use std::sync::{Mutex, PoisonError};
 use tasklumen_ipc::ids::{EntryId, ProcId};
-use tasklumen_ipc::msg::{Refusal, StartupSource, Streams};
+use tasklumen_ipc::msg::{ExtraProc, Refusal, StartupSource, Streams};
 use tasklumen_ipc::names::service::NAME;
 use tasklumen_ipc::win::clock;
 use tasklumen_ipc::win::process::Process;
 use tasklumen_probe::guard::{self, OwnIds};
-use tasklumen_probe::service::{self as shared, Startup};
+use tasklumen_probe::service::{self as shared, Counters, Startup};
 
-/// Reads everything anew with every call. Nothing is kept between two requests.
-#[derive(Debug, Default)]
-pub(super) struct Shared;
+/// Reads everything anew with every call. Only the counters keep something between two readings.
+#[derive(Default)]
+pub(super) struct Shared {
+    counting: Mutex<Counting>,
+}
+
+#[derive(Default)]
+struct Counting {
+    counters: Counters,
+    streams: Streams,
+}
+
+impl Shared {
+    fn counting(&self) -> std::sync::MutexGuard<'_, Counting> {
+        self.counting.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
 
 impl Probe for Shared {
     fn processes(&self) -> Result<Vec<Listed>, Refusal> {
@@ -95,18 +110,38 @@ impl Probe for Shared {
         names.into_iter().map(entry).collect()
     }
 
+    /// Asked once, when the service starts. To find out about the network, the session is started
+    /// and stopped once.
     fn available(&self) -> Streams {
-        Streams::empty()
+        let mut available = Streams::empty();
+        available.set(Streams::DISK, self.counting().counters.has_disk());
+        available.set(Streams::NET, Counters::has_net());
+        available
     }
 
-    fn measure(&self, _: Streams) {}
+    fn measure(&self, streams: Streams) {
+        let mut counting = self.counting();
+        // If the session cannot start, the network counters stay `None`, and everybody sees that.
+        let _ = counting.counters.count_net(streams.contains(Streams::NET));
+        counting.streams = streams;
+    }
 
     fn read(&self) -> Reading {
+        let mut counting = self.counting();
+        let disk = counting.streams.contains(Streams::DISK);
+        let counted = counting.counters.read(disk);
+        let process = |bytes: shared::Bytes| ExtraProc {
+            id: bytes.id,
+            net_rx: bytes.net.map(|[received, _]| received),
+            net_tx: bytes.net.map(|[_, sent]| sent),
+            disk_read: bytes.disk.map(|[read, _]| read),
+            disk_write: bytes.disk.map(|[_, written]| written),
+        };
         Reading {
             at: clock::now(),
-            processes: Vec::new(),
-            events: 0,
-            lost_events: 0,
+            processes: counted.processes.into_iter().map(process).collect(),
+            events: counted.events,
+            lost_events: counted.lost_events,
         }
     }
 }
@@ -142,7 +177,7 @@ mod tests {
             .stdout(Stdio::null())
             .spawn()
             .unwrap();
-        let probe = Shared;
+        let probe = Shared::default();
         let listed = probe.processes().unwrap();
         let id = listed
             .iter()
@@ -164,8 +199,32 @@ mod tests {
     }
 
     #[test]
+    fn the_disk_is_counted_when_somebody_wants_it() {
+        let probe = Shared::default();
+        let own = std::process::id();
+        let available = probe.available();
+        probe.measure(Streams::DISK);
+        let reading = probe.read();
+        let me = reading
+            .processes
+            .iter()
+            .find(|process| process.id.pid == own);
+        let me = me.unwrap();
+        assert_eq!(me.disk_read.is_some(), available.contains(Streams::DISK));
+        assert_eq!(me.net_rx, None);
+        probe.measure(Streams::empty());
+        let reading = probe.read();
+        assert!(
+            reading
+                .processes
+                .iter()
+                .all(|process| process.disk_read.is_none())
+        );
+    }
+
+    #[test]
     fn services_and_startup_entries_have_their_ids() {
-        let probe = Shared;
+        let probe = Shared::default();
         let services = probe.services().unwrap();
         let log = services.iter().find(|service| service.name == "EventLog");
         let log = log.unwrap();

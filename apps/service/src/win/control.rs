@@ -136,7 +136,13 @@ fn serve(control: &Control, status: &Status, log: &Arc<Log>) -> WinResult<()> {
     let install = Install::of_this_pc()?;
     let name = names::pipe::service(random::nonce()?);
     let listener = Listener::new(&name, sd::PIPE_SDDL)?;
-    let mut server = Server::start(listener, install, own_version()?, Shared, log.clone())?;
+    let mut server = Server::start(
+        listener,
+        install,
+        own_version()?,
+        Shared::default(),
+        log.clone(),
+    )?;
     let _ = control.hub.set(server.hub().clone());
 
     let machine = Hive::machine();

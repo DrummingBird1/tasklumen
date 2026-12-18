@@ -63,6 +63,7 @@ mod scan;
 mod sched;
 #[cfg_attr(not(feature = "engine"), allow(dead_code))]
 mod security_list;
+#[cfg(feature = "service")]
 pub mod service;
 #[cfg(feature = "engine")]
 mod shared;
