@@ -10,7 +10,10 @@ pub use gpui_kit;
 
 mod main_view;
 mod now;
+<<<<<<< HEAD
 mod processes;
+=======
+>>>>>>> origin/main
 pub mod theme;
 
 pub use main_view::{Gate, MainView, Page, Started};
