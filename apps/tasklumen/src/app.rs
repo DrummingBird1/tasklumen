@@ -4,6 +4,9 @@ use crate::{
     startup,
 };
 use std::future::Ready;
+use std::time::Duration;
+use tasklumen_ipc::ids::Nonce;
+use tasklumen_ipc::names::arg;
 use tasklumen_ui::gpui_kit::{self, QuitMode, WindowingRequest};
 
 /// What the command line asked for.
@@ -13,17 +16,26 @@ pub(crate) struct Args {
     pub(crate) startup_bench: bool,
     /// `--selfcheck`: end at once. Setup asks every program, to know that Windows lets it run.
     pub(crate) self_check: bool,
+    /// `--replacement-test <nonce>`: ask Windows for its Task Manager once, see whether the
+    /// launcher answers, and end. Setup asks this before it replaces Windows Task Manager.
+    pub(crate) replacement_test: Option<Nonce>,
 }
 
 impl Args {
     /// An unknown argument is ignored: someone who asked for a task manager must get one.
     fn parse(args: impl Iterator<Item = std::ffi::OsString>) -> Self {
         let mut parsed = Self::default();
-        for arg in args {
-            if arg == "--startup-bench" {
+        let mut args = args.peekable();
+        while let Some(word) = args.next() {
+            if word == arg::STARTUP_BENCH {
                 parsed.startup_bench = true;
-            } else if arg == "--selfcheck" {
+            } else if word == arg::SELF_CHECK {
                 parsed.self_check = true;
+            } else if word == arg::REPLACEMENT_TEST {
+                parsed.replacement_test = args.peek().and_then(|next| next.to_str()?.parse().ok());
+                if parsed.replacement_test.is_some() {
+                    args.next();
+                }
             }
         }
         parsed
@@ -35,6 +47,12 @@ pub(crate) fn run() {
     let args = Args::parse(std::env::args_os().skip(1));
     if args.self_check {
         return;
+    }
+    if let Some(nonce) = args.replacement_test {
+        // The launcher ends its own test well within this.
+        let answered =
+            tasklumen_ipc::win::shell::inbox::test_replacement(nonce, Duration::from_secs(5));
+        std::process::exit(i32::from(answered.is_err()));
     }
     startup::watch(if args.startup_bench {
         || eprintln!("This is where Windows Task Manager would open.")
@@ -74,5 +92,9 @@ mod tests {
         assert_eq!(parse(&["--from-a-newer-version", "x"]), Args::default());
         assert!(parse(&["--what", "--startup-bench"]).startup_bench);
         assert!(parse(&["--selfcheck"]).self_check);
+        let nonce = tasklumen_ipc::ids::Nonce([7; 16]);
+        let test = parse(&["--replacement-test", &nonce.to_string()]);
+        assert_eq!(test.replacement_test, Some(nonce));
+        assert_eq!(parse(&["--replacement-test", "x"]).replacement_test, None);
     }
 }

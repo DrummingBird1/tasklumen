@@ -71,8 +71,11 @@ function Show-Diagnostics {
     Write-Host '--- LastResult and Journal'
     Get-ItemProperty 'HKLM:\SOFTWARE\Tasklumen\Setup' -ErrorAction SilentlyContinue | Format-List | Out-Host
     Write-Host '--- Application log'
-    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Tasklumen' } -MaxEvents 20 `
-        -ErrorAction SilentlyContinue | Format-List TimeCreated, Id, Message | Out-Host
+    # Throws instead of returning nothing once the source is gone.
+    try {
+        Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Tasklumen' } -MaxEvents 20 `
+            -ErrorAction Stop | Format-List TimeCreated, Id, Message | Out-Host
+    } catch { Write-Host "  none: $($_.Exception.Message)" }
     Write-Host '--- Files'
     Get-ChildItem $machine, $perUser -Recurse -ErrorAction SilentlyContinue | Select-Object FullName, Length | Out-Host
 }
@@ -87,7 +90,8 @@ $app = Join-Path $machine "app-$version"
 foreach ($name in $programs) { Check (Test-Path (Join-Path $app $name)) "app-$version\$name" }
 Check (Test-Path (Join-Path $app 'files.lst')) 'files.lst'
 Check (Test-Path (Join-Path $machine 'tasklumen-launcher.exe')) 'launcher at its stable path'
-Check (Test-Path (Join-Path $machine 'tasklumen-shim.exe')) 'shim at its stable path'
+# The shim is tl.exe there, so that other programs can name one path for every version.
+Check (Test-Path (Join-Path $machine 'tl.exe')) 'shim at its stable path'
 Check ((Get-Value $keys.Machine 'CurrentVersion') -eq $version) 'CurrentVersion'
 Check ("$(Get-Value $keys.Machine 'InstallDir')".TrimEnd('\') -eq $machine) 'InstallDir'
 Check ((Get-Value $keys.MachineEntry 'DisplayName') -eq 'Tasklumen') 'entry: DisplayName without a version'
@@ -127,6 +131,16 @@ Check ("$(Get-Value $keys.TaskManager 'Debugger')" -eq $debuggerBefore) 'Debugge
 Write-Host "`n== Uninstall"
 $line = Get-Value $keys.MachineEntry 'QuietUninstallString'
 Check ($line -and (Invoke-Line $line) -eq 0) 'QuietUninstallString ends with 0'
+# Setup cannot remove its own running file: Windows removes what is left at the next start.
+$atRestart = @((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' `
+    -Name PendingFileRenameOperations -ErrorAction SilentlyContinue).PendingFileRenameOperations |
+    Where-Object { $_ } | ForEach-Object { $_ -replace '^\\\?\?\\', '' })
+$left = @(if (Test-Path $machine) { Get-ChildItem $machine -Recurse -Force | ForEach-Object FullName })
+$notPlanned = @($left | Where-Object { $_ -notin $atRestart })
+Write-Host "Left until the next start: $($left.Count), of which not planned: $($notPlanned -join ', ')"
+Check ($notPlanned.Count -eq 0) 'what is left goes at the next start'
+# There is no next start here.
+Remove-Item $machine -Recurse -Force -ErrorAction SilentlyContinue
 
 Write-Host "`n== Install for this user only"
 Check ((Invoke-Program $Setup '--silent', '--user', '--no-update-check') -eq 0) 'setup ends with 0'

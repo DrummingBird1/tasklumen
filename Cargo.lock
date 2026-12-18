@@ -7094,6 +7094,7 @@ dependencies = [
  "parking_lot",
  "serde_json",
  "tasklumen-build",
+ "tasklumen-ipc",
  "tasklumen-ui",
  "windows 0.101.0",
 ]
