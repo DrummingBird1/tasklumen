@@ -17,7 +17,8 @@ use tasklumen_core::model::{
 };
 
 /// The pages that are built. The others join the list when they are.
-const PAGES: [(Page, &str); 2] = [(Page::Now, "nav-now"), (Page::Processes, "nav-processes")];
+pub(super) const PAGES: [(Page, &str); 2] =
+    [(Page::Now, "nav-now"), (Page::Processes, "nav-processes")];
 
 /// A row of the table, 32 high (`system.md` 10.5).
 const ROW: f32 = 32.;
@@ -303,8 +304,9 @@ impl MainView {
                         .when_section(row.kind == Kind::Section, palette)
                         .child(h_flex().flex_1().min_w_0().overflow_hidden().child(name))
                         .children(cells)
-                        .on_click(move |_, _, cx| {
+                        .on_click(move |_, window, cx| {
                             let _ = view.update(cx, |this, cx| {
+                                window.focus(&this.table_focus, cx);
                                 if let Some(id) = id {
                                     this.choose(id);
                                     cx.notify();
@@ -314,6 +316,7 @@ impl MainView {
                 })
                 .collect()
         })
+        .track_scroll(&self.scroll)
         .w_full();
         // While filtering, the link stands 12 px under the last hit; without a filter the list
         // reaches the bottom of the window.
@@ -347,6 +350,19 @@ impl MainView {
             .relative()
             .size_full()
             .items_start()
+            .key_context(super::TABLE)
+            .track_focus(&self.table_focus)
+            .on_action(cx.listener(Self::up))
+            .on_action(cx.listener(Self::down))
+            .on_action(cx.listener(Self::first))
+            .on_action(cx.listener(Self::last))
+            .on_action(cx.listener(Self::page_up))
+            .on_action(cx.listener(Self::page_down))
+            .on_action(cx.listener(Self::open))
+            .on_action(cx.listener(Self::shut))
+            .on_action(cx.listener(Self::end_task))
+            .on_action(cx.listener(Self::copy))
+            .on_key_down(cx.listener(Self::type_into_filter))
             .child(
                 text(title)
                     .w_full()
@@ -412,8 +428,11 @@ impl MainView {
                     .into_any_element()
             } else {
                 button("end", word("processes-end"), end.is_some(), false, palette)
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_click(cx.listener(move |this, _, window, cx| {
                         this.question = end.clone();
+                        if this.question.is_some() {
+                            window.focus(&this.question_focus, cx);
+                        }
                         cx.notify();
                     }))
                     .into_any_element()
@@ -448,8 +467,9 @@ impl MainView {
             buttons = buttons.child(
                 button("q-ask", word("processes-ask-close"), true, true, palette)
                     .h(px(36.))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_click(cx.listener(move |this, _, window, cx| {
                         this.question = None;
+                        window.focus(&this.table_focus, cx);
                         this.ask_to_close(&ask);
                         cx.notify();
                     })),
@@ -462,13 +482,15 @@ impl MainView {
             !target.closable,
             palette,
         )
-        .on_click(cx.listener(|this, _, _, cx| {
+        .on_click(cx.listener(|this, _, window, cx| {
             this.question = None;
+            window.focus(&this.table_focus, cx);
             cx.notify();
         }));
         let finish = button("q-end", word("processes-end"), true, false, palette).on_click(
-            cx.listener(move |this, _, _, cx| {
+            cx.listener(move |this, _, window, cx| {
                 this.question = None;
+                window.focus(&this.table_focus, cx);
                 this.end(&end);
                 cx.notify();
             }),
@@ -484,6 +506,9 @@ impl MainView {
             div()
                 .absolute()
                 .inset_0()
+                .key_context(super::QUESTION)
+                .track_focus(&self.question_focus)
+                .on_action(cx.listener(Self::confirm))
                 .flex()
                 .items_center()
                 .justify_center()

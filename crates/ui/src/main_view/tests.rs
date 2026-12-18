@@ -1,6 +1,6 @@
 use super::{MainView, Started, sentence_of};
 use gpui_kit::{
-    Entity, TestAppContext, VisualTestContext,
+    Entity, Focusable as _, TestAppContext, VisualTestContext,
     component::{ActiveTheme as _, Theme, ThemeMode},
     test::TestWindowExt as _,
 };
@@ -190,4 +190,142 @@ fn ctrl_f_and_typing_filter_processes_and_escape_clears(cx: &mut TestAppContext)
     cx.simulate_keystrokes("escape");
     draw(cx);
     cx.update(|_, cx| assert_eq!(view.read(cx).table.filter, ""));
+}
+
+#[gpui_kit::test]
+fn the_keys_move_open_copy_and_ask_before_a_task_ends(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    cx.update(crate::init);
+    let source = sim(Story::CpuHog);
+    let (view, cx, _) = open(source.clone(), cx);
+    run_until(&source, 40);
+    view.update(cx, |view, cx| {
+        view.page = crate::Page::Processes;
+        cx.notify();
+    });
+    draw(cx);
+    cx.update(|window, cx| {
+        let focus = view.read(cx).table_focus.clone();
+        window.focus(&focus, cx);
+    });
+    let texts = Texts::english();
+    let rows = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let table = &view.read(cx).table;
+            crate::processes::table(source.latest().as_deref(), table, &texts).unwrap()
+        })
+    };
+    let selected = |cx: &mut VisualTestContext| cx.update(|_, cx| view.read(cx).table.selected);
+    let ids: Vec<RowRef> = rows(cx).rows.iter().filter_map(|row| row.id).collect();
+
+    // Up, down, Home and End move the selection over the rows that can be chosen.
+    cx.simulate_keystrokes("down");
+    assert_eq!(selected(cx), Some(ids[0]));
+    cx.simulate_keystrokes("down down up");
+    assert_eq!(selected(cx), Some(ids[1]));
+    cx.simulate_keystrokes("end");
+    assert_eq!(selected(cx), ids.last().copied());
+    cx.simulate_keystrokes("home");
+    assert_eq!(selected(cx), Some(ids[0]));
+
+    // The arrow to the right opens the app, then goes to its first process; to the left goes
+    // back and closes it.
+    let RowRef::App(first) = ids[0] else {
+        panic!("the first row is an app");
+    };
+    cx.simulate_keystrokes("right");
+    assert!(cx.update(|_, cx| view.read(cx).table.open.contains(&first)));
+    draw(cx);
+    cx.simulate_keystrokes("right");
+    assert!(matches!(selected(cx), Some(RowRef::Process(_))));
+    cx.simulate_keystrokes("left");
+    assert_eq!(selected(cx), Some(ids[0]));
+    cx.simulate_keystrokes("left");
+    assert!(!cx.update(|_, cx| view.read(cx).table.open.contains(&first)));
+
+    // Ctrl+C copies the name and the PID.
+    cx.simulate_keystrokes("ctrl-c");
+    let copied = cx
+        .read_from_clipboard()
+        .and_then(|item| item.text())
+        .unwrap();
+    let name = rows(cx)
+        .rows
+        .iter()
+        .find(|row| row.id == Some(ids[0]))
+        .unwrap()
+        .name
+        .clone();
+    assert!(copied.starts_with(&format!("{name}\t")), "{copied}");
+
+    // Delete only asks; Esc takes the question away and nothing has ended.
+    let hog = source
+        .latest()
+        .and_then(|snapshot| {
+            snapshot.apps.data.value().and_then(|apps| {
+                apps.iter()
+                    .find(|group| texts.title(&group.title) == "Lanternfish Video")
+                    .map(|group| group.id)
+            })
+        })
+        .unwrap();
+    view.update(cx, |view, _| view.table.selected = Some(RowRef::App(hog)));
+    cx.simulate_keystrokes("delete");
+    let asked = cx.update(|_, cx| view.read(cx).question.clone()).unwrap();
+    assert_eq!(asked.name, "Lanternfish Video");
+    assert!(asked.closable);
+    draw(cx);
+    cx.simulate_keystrokes("escape");
+    assert!(cx.update(|_, cx| view.read(cx).question.is_none()));
+    assert_eq!(selected(cx), Some(RowRef::App(hog)));
+
+    // Enter presses the main button, the one that loses nothing: the app is asked to close.
+    cx.simulate_keystrokes("delete");
+    draw(cx);
+    cx.simulate_keystrokes("enter");
+    assert!(cx.update(|_, cx| view.read(cx).question.is_none()));
+    run_until(&source, 42);
+    draw(cx);
+    let names: Vec<String> = rows(cx).rows.iter().map(|row| row.name.clone()).collect();
+    assert!(
+        !names.iter().any(|name| name == "Lanternfish Video"),
+        "{names:?}"
+    );
+}
+
+#[gpui_kit::test]
+fn letters_typed_in_the_table_start_the_filter_and_ctrl_tab_turns_the_page(
+    cx: &mut TestAppContext,
+) {
+    cx.update(gpui_kit::init);
+    cx.update(crate::init);
+    let source = sim(Story::CpuHog);
+    let (view, cx, _) = open(source.clone(), cx);
+    run_until(&source, 40);
+    draw(cx);
+
+    cx.simulate_keystrokes("ctrl-tab");
+    assert_eq!(
+        cx.update(|_, cx| view.read(cx).page),
+        crate::Page::Processes
+    );
+    draw(cx);
+    cx.update(|window, cx| {
+        let focus = view.read(cx).table_focus.clone();
+        window.focus(&focus, cx);
+    });
+    cx.simulate_keystrokes("l a");
+    draw(cx);
+    cx.update(|window, cx| {
+        let view = view.read(cx);
+        assert_eq!(view.table.filter, "la");
+        assert_eq!(view.search.read(cx).value(), "la");
+        assert!(view.search.focus_handle(cx).is_focused(window));
+    });
+    cx.simulate_keystrokes("escape");
+    cx.simulate_keystrokes("ctrl-shift-tab");
+    cx.update(|_, cx| {
+        assert_eq!(view.read(cx).table.filter, "");
+        assert_eq!(view.read(cx).page, crate::Page::Now);
+    });
 }

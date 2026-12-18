@@ -6,7 +6,7 @@ use gpui_kit::{
     AppContext as _, Context, Entity, FocusHandle, FontWeight, HighlightStyle, Hsla,
     InteractiveElement as _, IntoElement, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, StyledText, Subscription, Task, UnderlineStyle,
-    Window,
+    UniformListScrollHandle, Window,
     component::{
         ActiveTheme as _, Theme, h_flex,
         input::{InputEvent, InputState},
@@ -57,12 +57,20 @@ pub struct MainView {
     search: Entity<InputState>,
     /// The window itself, so that its keys work before anything else has the focus.
     focus: FocusHandle,
+    /// The table of Processes, for its keys.
+    table_focus: FocusHandle,
+    /// The question before a task is ended: Enter presses its main button.
+    question_focus: FocusHandle,
+    /// Keeps the row with the focus in view.
+    scroll: UniformListScrollHandle,
     _news: Task<()>,
     _search: Subscription,
 }
 
-/// The name under which the keys of the window are bound.
+/// The names under which the keys of the window, of a table and of a question are bound.
 pub(crate) const KEYS: &str = "Tasklumen";
+pub(crate) const TABLE: &str = "Table";
+pub(crate) const QUESTION: &str = "Question";
 
 impl MainView {
     pub fn new(
@@ -117,6 +125,9 @@ impl MainView {
             note: None,
             search,
             focus,
+            table_focus: cx.focus_handle(),
+            question_focus: cx.focus_handle(),
+            scroll: UniformListScrollHandle::new(),
             _news: news,
             _search: typed,
         };
@@ -172,6 +183,9 @@ impl Render for MainView {
                 this.search
                     .update(cx, |search, cx| search.focus(window, cx));
             }))
+            .on_action(cx.listener(Self::next_page))
+            .on_action(cx.listener(Self::previous_page))
+            .on_action(cx.listener(Self::cancel))
             .bg(palette.mica_flat)
             .text_color(palette.ink)
             .child(self.title_bar(snapshot, hits, &palette, window, cx))
@@ -616,6 +630,7 @@ fn sentence_of(view: &MainView) -> tasklumen_i18n::Sentence {
     now::sentence(view.source.latest().as_deref(), &view.texts)
 }
 
+mod keys;
 mod pages;
 mod title_bar;
 

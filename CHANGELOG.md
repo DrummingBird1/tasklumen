@@ -25,3 +25,7 @@ Nothing has been released yet.
   field and the buttons of Windows. Ctrl+F or typing filters Processes by name, publisher or PID;
   Esc clears it.
 - The window is laid out in the direction of its texts, not of the language of Windows.
+- Keys on Processes: arrows, Home, End and Page up/down move the selection; the arrow to the right
+  opens an app, the arrow to the left closes it; letters start the filter; Delete asks before
+  "End task"; Ctrl+C copies the name and the PID. In the question, Enter presses the button that
+  loses nothing and Esc closes it. Ctrl+Tab and Ctrl+Shift+Tab turn the pages.
