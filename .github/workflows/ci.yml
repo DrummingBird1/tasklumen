@@ -125,7 +125,10 @@ jobs:
       - name: Make setup and the portable ZIP
         env:
           ARCH: ${{ matrix.arch }}
-        run: cargo xtask package --quick --arch "$env:ARCH"
+        # The cache of main can hold the result of an earlier run, and the packer never writes over one.
+        run: |
+          Remove-Item -Recurse -Force -ErrorAction Ignore "target/package/$env:ARCH"
+          cargo xtask package --quick --arch "$env:ARCH"
       - name: Install, check and uninstall
         shell: pwsh
         env:
