@@ -100,14 +100,14 @@ Check ([bool]$service) 'service exists'
 Check ($service -and $service.PathName -like "*app-$version\tasklumen-service.exe*") 'service runs the new file'
 Check ($service -and $service.State -eq 'Stopped') 'service is stopped again'
 # Only SYSTEM and administrators may change what runs with their rights.
-$acl = Get-Acl $machine
+$acl = Get-Acl $machine -ErrorAction SilentlyContinue
 $writers = $acl.Access | Where-Object {
     $_.AccessControlType -eq 'Allow' -and
     ($_.FileSystemRights -band [System.Security.AccessControl.FileSystemRights]'Write, Delete, ChangePermissions, TakeOwnership') -and
     $_.IdentityReference.Value -notin 'NT AUTHORITY\SYSTEM', 'BUILTIN\Administrators'
 }
-Check (-not $writers) 'nobody else may write in the folder'
-Check ($acl.Owner -in 'NT AUTHORITY\SYSTEM', 'BUILTIN\Administrators', 'NT SERVICE\TrustedInstaller') 'owner of the folder'
+Check ($acl -and -not $writers) 'nobody else may write in the folder'
+Check ($acl -and $acl.Owner -in 'NT AUTHORITY\SYSTEM', 'BUILTIN\Administrators', 'NT SERVICE\TrustedInstaller') 'owner of the folder'
 foreach ($name in 'tasklumen-setup.exe', 'tasklumen-service.exe', 'tasklumen-elevate.exe') {
     Check ((Invoke-Program (Join-Path $app $name) '--selfcheck') -eq 0) "$name --selfcheck"
 }

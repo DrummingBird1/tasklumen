@@ -5,7 +5,7 @@
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 use std::os::windows::io::{AsHandle, OwnedHandle};
-use tasklumen_ipc::names::file;
+use tasklumen_ipc::names::{arg, exit, file};
 use tasklumen_ipc::win::error::{Context, Result};
 use tasklumen_ipc::win::handle::{own, raw};
 use tasklumen_ipc::win::harden;
@@ -36,6 +36,10 @@ pub(crate) fn run() -> Result<Option<u32>> {
         for_a_child(STD_ERROR_HANDLE)?,
     ];
     let line = own_command_line();
+    // Setup checks every program of a version before that version is the current one.
+    if is_self_check(&line) {
+        return Ok(Some(exit::OK));
+    }
     run_in(&Hive::machine(), &Install::of_this_pc()?, &line, standard)
 }
 
@@ -86,6 +90,11 @@ fn after_the_program(line: &[u16]) -> &[u16] {
         _ => false,
     });
     end.and_then(|end| line.get(end..)).unwrap_or_default()
+}
+
+/// The command line asks for nothing but [`arg::SELF_CHECK`].
+fn is_self_check(line: &[u16]) -> bool {
+    String::from_utf16(after_the_program(line)).is_ok_and(|rest| rest.trim() == arg::SELF_CHECK)
 }
 
 fn own_command_line() -> Vec<u16> {
@@ -170,6 +179,26 @@ mod tests {
             let line: Vec<u16> = line.encode_utf16().collect();
             let found = String::from_utf16(after_the_program(&line)).unwrap();
             assert_eq!(found, rest);
+        }
+    }
+
+    #[test]
+    fn the_check_of_setup_is_answered_here() {
+        for (line, check) in [
+            ("tl --selfcheck", true),
+            (r#""C:\Program Files\Tasklumen\tl.exe"  --selfcheck "#, true),
+            ("tl", false),
+            ("tl --selfcheck why", false),
+            ("tl why --selfcheck", false),
+            ("--selfcheck", false),
+        ] {
+            let line: Vec<u16> = line.encode_utf16().collect();
+            assert_eq!(
+                is_self_check(&line),
+                check,
+                "{}",
+                String::from_utf16_lossy(&line)
+            );
         }
     }
 }

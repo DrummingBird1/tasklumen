@@ -11,6 +11,8 @@ use tasklumen_ui::gpui_kit::{self, QuitMode, WindowingRequest};
 pub(crate) struct Args {
     /// `--startup-bench`: print when each step of the start was reached, then quit.
     pub(crate) startup_bench: bool,
+    /// `--selfcheck`: end at once. Setup asks every program, to know that Windows lets it run.
+    pub(crate) self_check: bool,
 }
 
 impl Args {
@@ -20,6 +22,8 @@ impl Args {
         for arg in args {
             if arg == "--startup-bench" {
                 parsed.startup_bench = true;
+            } else if arg == "--selfcheck" {
+                parsed.self_check = true;
             }
         }
         parsed
@@ -29,6 +33,9 @@ impl Args {
 pub(crate) fn run() {
     marks::reached(Mark::Main);
     let args = Args::parse(std::env::args_os().skip(1));
+    if args.self_check {
+        return;
+    }
     startup::watch(if args.startup_bench {
         || eprintln!("This is where Windows Task Manager would open.")
     } else {
@@ -66,5 +73,6 @@ mod tests {
         let parse = |args: &[&str]| Args::parse(args.iter().map(std::ffi::OsString::from));
         assert_eq!(parse(&["--from-a-newer-version", "x"]), Args::default());
         assert!(parse(&["--what", "--startup-bench"]).startup_bench);
+        assert!(parse(&["--selfcheck"]).self_check);
     }
 }
