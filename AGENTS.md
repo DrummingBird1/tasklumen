@@ -35,6 +35,7 @@ Needs Windows, rustup, the C++ build tools and a Windows SDK (`fxc.exe`).
 | Crates in the service | `cargo deny --manifest-path apps/service/Cargo.toml --config apps/service/deny.toml check bans` |
 | Fuzz targets with their examples | `cargo test --manifest-path fuzz/Cargo.toml --locked` |
 | Patched crates | `bash vendor/check.sh` |
+| Setup and portable ZIP for one kind of PC | `cargo xtask package --arch x64` (`--quick` for tests; result in `target\package\x64`) |
 | Time to the first frame | `target\quick\tasklumen.exe --startup-bench \| Out-Host` prints one line of JSON |
 
 The first build compiles several hundred crates. With little memory, add `-j 4`.

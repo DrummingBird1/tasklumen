@@ -1,6 +1,6 @@
 //! The details that Windows shows for a program file: product, version, company and what the file is
-//! (contracts C55). A build script writes them as a compiled resource, which the linker takes as it
-//! is, so no resource compiler is needed.
+//! (contracts C55), and the icon. A build script writes them as a compiled resource, which the
+//! linker takes as it is, so no resource compiler is needed.
 
 /// The company in every program file of ours.
 pub const COMPANY: &str = "Solvaris";
@@ -17,17 +17,63 @@ pub(crate) struct Details<'a> {
     pub file: &'a str,
 }
 
-/// The contents of a `.res` file with one version resource.
-pub(crate) fn resource(details: &Details<'_>) -> Vec<u8> {
-    let data = version_info(details);
+/// The icon of every program, as `assets/logo/app.ico`: 19 pictures from 16 to 256 pixels. Made
+/// from `app.svg` beside it.
+pub(crate) const ICON: &[u8] = include_bytes!("../../../assets/logo/app.ico");
+
+/// The contents of a `.res` file with the icon and one version resource.
+pub(crate) fn resource(details: &Details<'_>, icon: &[u8]) -> Vec<u8> {
     // A file of resources begins with an empty one.
     let mut file = header(0, 0, 0, 0);
+    let pictures = pictures(icon);
+    // The group says which pictures there are, and names each one by its number.
+    let mut group = Vec::new();
+    for word in [0, 1, u16::try_from(pictures.len()).expect("a few pictures")] {
+        group.extend(word.to_le_bytes());
+    }
+    for (number, (entry, picture)) in (1_u16..).zip(&pictures) {
+        file.extend(header(picture.len(), RT_ICON, number, ENGLISH_US));
+        file.extend(*picture);
+        pad(&mut file);
+        group.extend(*entry);
+        group.extend(number.to_le_bytes());
+    }
+    // Windows shows the group with the lowest number.
+    file.extend(header(group.len(), RT_GROUP_ICON, 1, ENGLISH_US));
+    file.extend(&group);
+    pad(&mut file);
+
+    let data = version_info(details);
     file.extend(header(data.len(), RT_VERSION, 1, ENGLISH_US));
     file.extend(&data);
     pad(&mut file);
     file
 }
 
+/// The pictures of an `.ico` file: the first 12 bytes of each entry (size, colours, planes, bits and
+/// length), and the picture itself.
+fn pictures(icon: &[u8]) -> Vec<(&[u8], &[u8])> {
+    let word = |at: usize| u16::from_le_bytes([icon[at], icon[at + 1]]);
+    let number = |at: usize| u32::from_le_bytes(icon[at..at + 4].try_into().unwrap()) as usize;
+    assert_eq!((word(0), word(2)), (0, 1), "not an icon");
+    (0..usize::from(word(4)))
+        .map(|index| {
+            let entry = 6 + 16 * index;
+            let (length, start) = (number(entry + 8), number(entry + 12));
+            (&icon[entry..entry + 12], &icon[start..start + length])
+        })
+        .collect()
+}
+
+/// Whether a finished program file holds every picture of [`ICON`].
+pub(crate) fn has_icon(image: &[u8]) -> bool {
+    pictures(ICON)
+        .iter()
+        .all(|(_, picture)| find(image, picture).is_some())
+}
+
+const RT_ICON: u16 = 3;
+const RT_GROUP_ICON: u16 = 14;
 const RT_VERSION: u16 = 16;
 const ENGLISH_US: u16 = 0x0409;
 const UNICODE: u16 = 1200;
@@ -200,22 +246,65 @@ mod tests {
         assert_eq!(numbers("1.5.12-beta.1"), ([1, 5, 12], true));
     }
 
+    /// The resources in a file: kind, number and contents.
+    fn resources(file: &[u8]) -> Vec<(u16, u16, &[u8])> {
+        let mut found = Vec::new();
+        let mut at = 0;
+        while at < file.len() {
+            let size = u32::from_le_bytes(file[at..at + 4].try_into().unwrap()) as usize;
+            let header = u32::from_le_bytes(file[at + 4..at + 8].try_into().unwrap()) as usize;
+            let word =
+                |offset: usize| u16::from_le_bytes([file[at + offset], file[at + offset + 1]]);
+            found.push((word(10), word(14), &file[at + header..at + header + size]));
+            at += header + size;
+            at += (4 - at % 4) % 4;
+        }
+        found
+    }
+
     #[test]
     fn the_file_begins_with_an_empty_resource_and_ends_on_four_bytes() {
-        let file = resource(&DETAILS);
+        let file = resource(&DETAILS, ICON);
         assert_eq!(file[..8], [0, 0, 0, 0, 32, 0, 0, 0]);
         assert_eq!(file[8..16], [0xFF, 0xFF, 0, 0, 0xFF, 0xFF, 0, 0]);
-        assert_eq!(u16::from_le_bytes([file[42], file[43]]), RT_VERSION);
         assert_eq!(file.len() % 4, 0);
-        let size = u32::from_le_bytes(file[32..36].try_into().unwrap()) as usize;
-        assert!(file.len() >= 64 + size && file.len() < 64 + size + 4);
+        let found = resources(&file);
+        let (kind, _, version) = found.last().unwrap();
+        assert_eq!(*kind, RT_VERSION);
         // The whole block has the length that it says.
-        assert_eq!(u16::from_le_bytes([file[64], file[65]]) as usize, size);
+        assert_eq!(
+            u16::from_le_bytes([version[0], version[1]]) as usize,
+            version.len()
+        );
+    }
+
+    #[test]
+    fn the_icon_has_every_picture_and_a_group_that_names_them() {
+        let file = resource(&DETAILS, ICON);
+        let found = resources(&file);
+        let pictures = pictures(ICON);
+        assert_eq!(pictures.len(), 19);
+        let icons: Vec<_> = found
+            .iter()
+            .filter(|(kind, _, _)| *kind == RT_ICON)
+            .collect();
+        assert_eq!(icons.len(), pictures.len());
+        for ((_, number, bytes), (_, picture)) in icons.iter().zip(&pictures) {
+            assert_eq!(bytes, picture, "picture {number}");
+        }
+        let (_, number, group) = found
+            .iter()
+            .find(|(kind, _, _)| *kind == RT_GROUP_ICON)
+            .unwrap();
+        assert_eq!(*number, 1);
+        assert_eq!(group.len(), 6 + 14 * pictures.len());
+        // The last entry names the last picture.
+        assert_eq!(group[group.len() - 2..], [19, 0]);
     }
 
     #[test]
     fn every_text_can_be_read_back() {
-        let strings = strings_in(&resource(&DETAILS));
+        let strings = strings_in(&resource(&DETAILS, ICON));
         let value = |key: &str| {
             strings
                 .iter()

@@ -10,8 +10,8 @@ pub use version::COMPANY;
 /// The product name in a build that trusts the keys of a test (`crates/update`). It must differ.
 const TEST_PRODUCT: &str = "Tasklumen (test)";
 
-/// Call this from `build.rs` for each program file of the package: it gets the product, the version,
-/// the company and this description, which names the part (contracts C55).
+/// Call this from `build.rs` for each program file of the package: it gets the icon, the product, the
+/// version, the company and this description, which names the part (contracts C55).
 pub fn version(file: &str, description: &str) {
     println!("cargo::rerun-if-env-changed=TASKLUMEN_TEST_KEYS");
     let variable = |name| std::env::var(name).expect("cargo sets it");
@@ -30,7 +30,7 @@ pub fn version(file: &str, description: &str) {
         file,
     };
     let path = Path::new(&variable("OUT_DIR")).join(format!("{file}.res"));
-    std::fs::write(&path, version::resource(&details)).expect("the folder is ours");
+    std::fs::write(&path, version::resource(&details, version::ICON)).expect("the folder is ours");
     println!("cargo::rustc-link-arg-bin={file}={}", path.display());
 }
 
@@ -115,7 +115,8 @@ pub fn check(program: &str, level: Level) {
     }
 }
 
-/// For a test of each program: panics if the file does not carry the details of [`version`].
+/// For a test of each program: panics if the file does not carry the icon and the details of
+/// [`version`].
 pub fn check_version(program: &str) {
     let image = std::fs::read(program).expect("the program has been built");
     let strings = version::strings_in(&image);
@@ -130,6 +131,7 @@ pub fn check_version(program: &str) {
     assert!(value("FileDescription").starts_with("Tasklumen"));
     let file = Path::new(program).file_name().unwrap().to_string_lossy();
     assert!(value("OriginalFilename").eq_ignore_ascii_case(&file));
+    assert!(version::has_icon(&image), "{file} has no icon");
 }
 
 /// A 64-bit program file. Only for files that our own linker has written, so a wrong number may
