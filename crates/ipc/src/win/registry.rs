@@ -459,8 +459,9 @@ mod tests {
                 data: vec![1],
             },
             Value {
+                // With its zero: Windows Server adds one to a text without it, Windows 11 does not.
                 kind: 2,
-                data: b"%\0P\0%\0".to_vec(),
+                data: b"%\0P\0%\0\0\0".to_vec(),
             },
             Value {
                 kind: 77,

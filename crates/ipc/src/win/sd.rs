@@ -169,6 +169,15 @@ pub fn describe(object: &impl AsHandle, kind: SE_OBJECT_TYPE) -> Result<String> 
     unsafe { to_text(memory.as_ptr(), ALL_PARTS) }
 }
 
+/// An access list as Windows writes it back, for a test that compares: Windows writes `LA`, for
+/// example, for the account of the built-in administrator, under which GitHub runs its machines.
+#[doc(hidden)]
+pub fn spelled(sddl: &str) -> Result<String> {
+    let descriptor = LocalSd::new(sddl)?;
+    // SAFETY: the pointer leads to a security descriptor that lives until the end of this function.
+    unsafe { to_text(descriptor.psd().0, ALL_PARTS) }
+}
+
 const ALL_PARTS: OBJECT_SECURITY_INFORMATION = OBJECT_SECURITY_INFORMATION(
     OWNER_SECURITY_INFORMATION.0
         | GROUP_SECURITY_INFORMATION.0
@@ -374,7 +383,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("a");
         let user = Token::of_this_process().unwrap().facts().unwrap().user;
-        let wanted = format!("D:P(A;;FA;;;SY)(A;;FA;;;{user})");
+        let wanted = spelled(&format!("D:P(A;;FA;;;SY)(A;;FA;;;{user})")).unwrap();
         let access = LocalSd::new(&wanted).unwrap();
         let file = crate::win::file::create_new(&path, Some(&access)).unwrap();
         // An administrator's files belong to the group.

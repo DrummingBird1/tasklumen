@@ -16,6 +16,16 @@ fn user() -> Sid {
     Token::of_this_process().unwrap().facts().unwrap().user
 }
 
+/// Whose a pipe is that this process creates: an administrator's objects belong to the group.
+fn creator() -> Sid {
+    let facts = Token::of_this_process().unwrap().facts().unwrap();
+    if facts.elevated {
+        Sid::ADMINISTRATORS
+    } else {
+        facts.user
+    }
+}
+
 /// A service in a thread of this process. It answers with `script`: for each request the events
 /// and the reply. It gives back what it has received, up to the end of the connection.
 struct Service {
@@ -38,7 +48,7 @@ impl Service {
     }
 
     fn connect(&self) -> Result<Client, ClientError> {
-        Client::connect_to(&self.name, &user(), std::process::id(), Role::Ui)
+        Client::connect_to(&self.name, &creator(), std::process::id(), Role::Ui)
     }
 }
 
@@ -132,7 +142,7 @@ fn a_user_with_too_many_connections_is_told_so() {
 fn somebody_else_gets_nothing() {
     for (owner, process) in [
         (Sid::SYSTEM, std::process::id()),
-        (user(), std::process::id() ^ 1),
+        (creator(), std::process::id() ^ 1),
     ] {
         let service = Service::new(vec![]);
         let client = Client::connect_to(&service.name, &owner, process, Role::Ui);

@@ -137,39 +137,12 @@ pub fn read(path: &Path, most: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-/// `None` also for a file whose access list does not come from its folder alone. Somebody has
-/// changed who may write it, so it is not the file that setup has written, and setup writes it
-/// again. A folder that setup takes over gets a new list, but the files in it keep theirs.
 pub fn sha256(path: &Path) -> Result<Option<[u8; 32]>> {
     match patiently(|| open_to_read(path)) {
-        Ok(file) if is_inherited_only(&sd::describe(&file, SE_FILE_OBJECT)?) => {
-            file::sha256(&file).map(Some)
-        }
-        Ok(_) => Ok(None),
+        Ok(file) => file::sha256(&file).map(Some),
         Err(error) if is_missing(&error) => Ok(None),
         Err(error) => Err(error),
     }
-}
-
-/// Whether every entry of the access list, in the spelling of Windows, comes from the folder: the
-/// list is not protected, and each entry has the flag `ID`. A list that lets everybody do
-/// everything is not.
-fn is_inherited_only(sddl: &str) -> bool {
-    let Some((_, after)) = sddl.split_once("D:") else {
-        return false;
-    };
-    // The label follows the access list.
-    let list = after.split("S:").next().unwrap_or_default();
-    let (flags, entries) = list.split_once('(').unwrap_or((list, ""));
-    if flags.contains('P') || flags.contains("NO_ACCESS_CONTROL") {
-        return false;
-    }
-    entries.split('(').all(|entry| {
-        entry
-            .split(';')
-            .nth(1)
-            .is_some_and(|flags| flags.contains("ID"))
-    })
 }
 
 pub fn replace(from: &Path, to: &Path) -> Result<()> {
@@ -356,7 +329,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let place = place(&temp);
         fs::create_dir(place("old")).unwrap();
-        let wanted = format!("D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;{})", user());
+        let wanted = sd::spelled(&format!("D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;{})", user())).unwrap();
         let owners = [user(), Sid::ADMINISTRATORS];
         for name in ["new", "old"] {
             create_or_take(&place(name), &mine(), &owners).unwrap();
@@ -464,18 +437,6 @@ mod tests {
         assert_eq!(sha256(&place("b")), Ok(None));
         assert_eq!(sha256(&place(r"missing\b")), Ok(None));
         assert_eq!(remove(&place(r"missing\b")), Ok(()));
-    }
-
-    #[test]
-    fn a_file_counts_only_with_the_access_list_of_its_folder() {
-        let inherited = "O:BAG:SYD:AI(A;ID;FA;;;SY)(A;ID;FA;;;BA)(A;ID;0x1200a9;;;BU)";
-        assert!(is_inherited_only(inherited));
-        assert!(is_inherited_only("O:BAD:AI(A;ID;FA;;;SY)S:(ML;;NW;;;LW)"));
-        // Somebody has given the users the right to write it.
-        assert!(!is_inherited_only("O:BAD:AI(A;ID;FA;;;SY)(A;;FA;;;BU)"));
-        assert!(!is_inherited_only("O:BAD:PAI(A;;FA;;;SY)"));
-        assert!(!is_inherited_only("O:BAD:NO_ACCESS_CONTROL"));
-        assert!(!is_inherited_only("O:BA"));
     }
 
     #[test]

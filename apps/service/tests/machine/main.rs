@@ -42,7 +42,8 @@ fn the_tools_of_these_tests_work() {
     };
     let (_first, name) = end(&access);
     let found = describe(&open(&name).unwrap(), SE_KERNEL_OBJECT).unwrap();
-    assert!(as_meant(&found).ends_with(&access), "{found}");
+    let wanted = tasklumen_ipc::win::sd::spelled(&access).unwrap();
+    assert!(as_meant(&found).ends_with(&wanted), "{found}");
 
     let (_second, name) = end(&access);
     let low = win::with_trust(win::LOW, || open(&name).map(drop));
