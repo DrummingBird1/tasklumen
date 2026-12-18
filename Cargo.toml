@@ -16,7 +16,7 @@ tasklumen-core = { path = "crates/core" }
 tasklumen-history = { path = "crates/history" }
 tasklumen-i18n = { path = "crates/i18n" }
 tasklumen-ipc = { path = "crates/ipc" }
-tasklumen-probe = { path = "crates/probe" }
+tasklumen-probe = { path = "crates/probe", default-features = false }
 tasklumen-ui = { path = "crates/ui" }
 tasklumen-update = { path = "crates/update" }
 

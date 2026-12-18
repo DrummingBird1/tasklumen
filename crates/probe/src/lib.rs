@@ -23,31 +23,57 @@
 #![cfg_attr(test, allow(clippy::arithmetic_side_effects))]
 
 #[allow(unsafe_code)]
+#[cfg_attr(not(feature = "engine"), allow(dead_code, unused_imports))]
 mod late;
 #[allow(unsafe_code)]
+#[cfg_attr(not(feature = "engine"), allow(dead_code, unused_imports))]
 mod nt;
 #[allow(unsafe_code)]
+#[cfg_attr(not(feature = "engine"), allow(dead_code, unused_imports))]
 mod win;
 
+#[cfg(feature = "engine")]
 mod collect;
+#[cfg_attr(not(feature = "engine"), allow(dead_code))]
 mod core_windows;
+#[cfg(feature = "engine")]
 mod crew;
+#[cfg(feature = "engine")]
 mod device;
+#[cfg(feature = "engine")]
 mod facts;
 pub mod guard;
+#[cfg(feature = "engine")]
 mod jobs;
+#[cfg(feature = "engine")]
 mod live;
+#[cfg(feature = "engine")]
 mod notify;
+#[cfg(feature = "engine")]
 mod options;
+#[cfg(feature = "engine")]
 mod query;
+#[cfg(feature = "engine")]
 mod rounds;
+#[cfg(feature = "engine")]
 mod sampler;
+#[cfg(feature = "engine")]
 mod scan;
+#[cfg(feature = "engine")]
 mod sched;
+#[cfg_attr(not(feature = "engine"), allow(dead_code))]
+mod security_list;
+pub mod service;
+#[cfg(feature = "engine")]
 mod shared;
+#[cfg(feature = "engine")]
 mod watch;
+#[cfg(feature = "engine")]
 mod worker;
 
+#[cfg(feature = "engine")]
 pub use live::LiveProbe;
+#[cfg(feature = "engine")]
 pub use options::{DiskTest, ProbeOptions, Screen, StartInfo, Streams};
+#[cfg(feature = "engine")]
 pub use scan::scan_child;

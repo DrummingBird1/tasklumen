@@ -7230,7 +7230,9 @@ version = "0.1.0"
 dependencies = [
  "proptest",
  "tasklumen-build",
+ "tasklumen-core",
  "tasklumen-ipc",
+ "tasklumen-probe",
  "tempfile",
  "windows 0.101.0",
 ]

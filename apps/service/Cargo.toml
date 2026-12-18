@@ -19,7 +19,10 @@ test = false
 
 # cargo deny checks that nothing else gets in: see deny.toml in this folder.
 [target.'cfg(windows)'.dependencies]
+tasklumen-core.workspace = true
 tasklumen-ipc.workspace = true
+# Only the part without the engine: see the feature `engine` of the crate.
+tasklumen-probe.workspace = true
 windows = { workspace = true, features = [
   "Wdk_Foundation",
   "Wdk_System_SystemInformation",

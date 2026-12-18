@@ -2,12 +2,12 @@
 
 use super::log::Log;
 use super::server::{Server, failed};
+use super::shared::Shared;
 use super::system::System;
 use super::threads::Threads;
 use crate::audit::Record;
 use crate::hub::Hub;
 use crate::os::SessionChange;
-use crate::probe::NotConnected;
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -52,7 +52,7 @@ struct Control {
     /// The PC goes down.
     is_shutdown: AtomicBool,
     /// As soon as there is one.
-    hub: OnceLock<Arc<Hub<System<NotConnected>>>>,
+    hub: OnceLock<Arc<Hub<System<Shared>>>>,
     /// The protection that this Windows does not have.
     missing: Vec<WinError>,
 }
@@ -136,7 +136,7 @@ fn serve(control: &Control, status: &Status, log: &Arc<Log>) -> WinResult<()> {
     let install = Install::of_this_pc()?;
     let name = names::pipe::service(random::nonce()?);
     let listener = Listener::new(&name, sd::PIPE_SDDL)?;
-    let mut server = Server::start(listener, install, own_version()?, NotConnected, log.clone())?;
+    let mut server = Server::start(listener, install, own_version()?, Shared, log.clone())?;
     let _ = control.hub.set(server.hub().clone());
 
     let machine = Hive::machine();

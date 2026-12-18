@@ -7,6 +7,7 @@ pub(crate) mod counters;
 /// Windows that hang.
 pub(crate) mod desktop;
 /// The event log of Windows.
+#[cfg(feature = "engine")]
 pub(crate) mod events;
 /// For questions, and for the check before something is done to a process.
 /// Who uses a file.
@@ -16,6 +17,7 @@ pub(crate) mod query;
 pub(crate) mod sampling;
 /// The Security Center of Windows.
 pub(crate) mod security;
+pub(crate) mod suspend;
 
 use crate::win::{OrWhy, why, wide};
 use std::{ffi::CStr, fmt, mem, sync::OnceLock};

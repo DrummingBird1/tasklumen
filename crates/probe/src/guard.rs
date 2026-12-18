@@ -5,8 +5,9 @@
 
 use crate::{
     core_windows,
-    win::{Process, services::Services, system_folder},
+    win::{Handle, Process, services::Services, system_folder},
 };
+use std::os::windows::io::{BorrowedHandle, OwnedHandle};
 use tasklumen_core::model::{ProcId, Refusal, SecurityList};
 use windows::Win32::{
     Foundation::{ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER, HANDLE},
@@ -64,6 +65,26 @@ impl Pinned {
     /// Asks again what can have changed since [`pin`]. For somebody who waited for the user.
     pub fn check_again(&self) -> Result<(), Refusal> {
         alone(&self.look)
+    }
+
+    /// The handle with the rights for the change, for somebody who keeps handles in the types of the
+    /// standard library. [`check_handle`] asks again on it.
+    pub fn into_handle(self) -> OwnedHandle {
+        self.hand.into_handle().into_owned()
+    }
+}
+
+/// [`Pinned::check_again`], for a handle that [`Pinned::into_handle`] has given away. It also makes
+/// sure that it is still the process `id`.
+pub fn check_handle(process: BorrowedHandle<'_>, id: ProcId) -> Result<(), Refusal> {
+    let copy = process
+        .try_clone_to_owned()
+        .map_err(|_| Refusal::CheckFailed)?;
+    let process = Process::from_handle(Handle::from(copy));
+    match process.start() {
+        Ok(start) if start == id.start => alone(&process),
+        Ok(_) => Err(Refusal::IdentityChanged),
+        Err(_) => Err(Refusal::CheckFailed),
     }
 }
 
@@ -145,8 +166,9 @@ impl Rights {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{collect::proc::running, win::own_process};
+    use crate::{nt::processes::running, win::own_process};
     use std::process::{Child, Command, Stdio};
+    use tasklumen_core::model::Mono;
 
     /// A program that waits for its input, and ends with the test.
     struct Waits(Child);
@@ -160,7 +182,10 @@ mod tests {
                 .spawn()
                 .unwrap();
             let pid = child.id();
-            let id = running().unwrap().into_iter().find(|id| id.pid == pid);
+            let id = running(Mono(0))
+                .unwrap()
+                .into_iter()
+                .find(|id| id.pid == pid);
             (Self(child), id.unwrap())
         }
     }
@@ -211,6 +236,23 @@ mod tests {
         assert_eq!(
             refused(id, &nobody(), &guarded),
             Err(Refusal::SecuritySoftware)
+        );
+    }
+
+    #[test]
+    fn a_handle_that_was_given_away_is_checked_again() {
+        use std::os::windows::io::AsHandle;
+        let (_waits, id) = Waits::new();
+        let pinned = pin(id, Rights::Terminate, &nobody(), &SecurityList::default()).unwrap();
+        let handle = pinned.into_handle();
+        assert_eq!(check_handle(handle.as_handle(), id), Ok(()));
+        let other = ProcId {
+            start: id.start + 1,
+            ..id
+        };
+        assert_eq!(
+            check_handle(handle.as_handle(), other),
+            Err(Refusal::IdentityChanged)
         );
     }
 

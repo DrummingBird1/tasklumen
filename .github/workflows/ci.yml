@@ -136,6 +136,10 @@ jobs:
           echo "$SHA256  $RUNNER_TEMP/cargo-deny.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/cargo-deny.tar.gz" -C "$RUNNER_TEMP" --strip-components=1 "$name/cargo-deny"
       - run: '"$RUNNER_TEMP/cargo-deny" check'
+      # The service has the highest rights on a PC: every crate in it is named in its own list.
+      - run: >-
+          "$RUNNER_TEMP/cargo-deny" --manifest-path apps/service/Cargo.toml
+          --config apps/service/deny.toml check bans
 
   secrets:
     name: No secrets in the history

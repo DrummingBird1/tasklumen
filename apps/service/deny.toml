@@ -18,7 +18,11 @@ allow = [
     "tasklumen-build",
     "tasklumen-core",
     "tasklumen-ipc",
+    # Only the checks and lists that the window uses too, without the engine and its threads.
+    "tasklumen-probe",
     "tasklumen-service",
+    # Messages of tasklumen-probe. Nothing writes them out in the service.
+    "log",
 
     # Calls to Windows.
     "windows",
@@ -27,6 +31,7 @@ allow = [
     "windows-future",
     "windows-link",
     "windows-numerics",
+    "windows-registry",
     "windows-reference",
     "windows-result",
     "windows-strings",
@@ -40,6 +45,23 @@ allow = [
     "serde",
     "serde_core",
     "thiserror",
+
+    # Brought in by tasklumen-core, whose rules and simulator need them. The service uses only its
+    # types for processes and reasons. Splitting tasklumen-core so that these stay out is still open.
+    "arrayvec",
+    "async-channel",
+    "concurrent-queue",
+    "crossbeam-utils",
+    "event-listener",
+    "event-listener-strategy",
+    "futures-core",
+    "itoa",
+    "memchr",
+    "parking",
+    "pin-project-lite",
+    "serde_json",
+    "smallvec",
+    "zmij",
 
     # Only while it is built.
     "proc-macro2",

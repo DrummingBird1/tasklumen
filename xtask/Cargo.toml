@@ -19,7 +19,7 @@ toml.workspace = true
 # A known load on the processor, memory, disk and graphics card, and the same numbers once from our
 # collectors and once from the counters of Windows.
 [target.'cfg(windows)'.dependencies]
-tasklumen-probe.workspace = true
+tasklumen-probe = { workspace = true, features = ["engine"] }
 windows = { workspace = true, features = [
   "Win32_Foundation",
   "Win32_Graphics_Direct3D",

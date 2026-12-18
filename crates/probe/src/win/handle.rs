@@ -1,5 +1,6 @@
 //! Handles, and waiting.
 
+use std::os::windows::io::{FromRawHandle, IntoRawHandle, OwnedHandle};
 use std::time::Duration;
 use windows::{
     Win32::{
@@ -37,6 +38,22 @@ impl Handle {
     /// Valid only as long as `self` lives.
     pub(crate) fn raw(&self) -> HANDLE {
         self.0
+    }
+
+    /// For code that keeps handles in the types of the standard library.
+    pub(crate) fn into_owned(self) -> OwnedHandle {
+        let raw = self.0;
+        std::mem::forget(self);
+        // SAFETY: the handle is open and was only ours. `forget` keeps `Drop` from closing it, so
+        // the new owner is the only one.
+        unsafe { OwnedHandle::from_raw_handle(raw.0) }
+    }
+}
+
+impl From<OwnedHandle> for Handle {
+    fn from(handle: OwnedHandle) -> Self {
+        // SAFETY: an owned handle is open, `CloseHandle` closes it, and from now on only we have it.
+        unsafe { Self::own(HANDLE(handle.into_raw_handle())) }
     }
 }
 

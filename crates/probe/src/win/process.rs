@@ -61,6 +61,15 @@ impl Process {
     pub(crate) fn raw(&self) -> HANDLE {
         self.0.raw()
     }
+
+    /// A handle to a process that somebody else has opened.
+    pub(crate) fn from_handle(handle: Handle) -> Self {
+        Self(handle)
+    }
+
+    pub(crate) fn into_handle(self) -> Handle {
+        self.0
+    }
 }
 
 /// Who a process runs as.

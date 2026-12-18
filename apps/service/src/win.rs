@@ -13,6 +13,7 @@ mod sampler;
 mod server;
 mod services;
 mod sessions;
+mod shared;
 mod startup;
 mod system;
 #[cfg(test)]
