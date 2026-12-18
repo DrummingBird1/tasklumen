@@ -19,6 +19,8 @@ web = ["gpui-kit/gpui-pre"]
 
 [dependencies]
 gpui-kit.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 tasklumen-core.workspace = true
 tasklumen-i18n.workspace = true
 

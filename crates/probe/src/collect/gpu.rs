@@ -423,8 +423,17 @@ mod tests {
         for card in &cards {
             let now = card.read().unwrap();
             assert_eq!(now.engines.len(), card.engines.len());
+            // A single engine can refuse while it sleeps; it is shown as missing then. The engine
+            // that draws always answers.
             assert!(
-                now.engines.iter().all(|e| e.running.value().is_some()),
+                now.engines
+                    .iter()
+                    .filter(|e| e.kind == EngineKind::Graphics)
+                    .all(|e| e.running.value().is_some()),
+                "{now:?}"
+            );
+            assert!(
+                now.engines.iter().any(|e| e.running.value().is_some()),
                 "{now:?}"
             );
             let memory = now.memory.into_value().unwrap();

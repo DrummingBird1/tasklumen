@@ -8,8 +8,9 @@ use std::sync::Arc;
 use std::time::Duration;
 use tasklumen_core::{
     history::{HistorySink, UserMark},
-    model::{Mono, Speed},
+    model::{Mono, ProbeSource as _, Speed},
     rules::{Frame, Thresholds, Verdict},
+    sim::{SimProbe, Story},
 };
 use tasklumen_ipc::ids::Nonce;
 use tasklumen_ipc::names::arg;
@@ -26,6 +27,26 @@ pub(crate) struct Args {
     /// `--replacement-test <nonce>`: ask Windows for its Task Manager once, see whether the
     /// launcher answers, and end. Setup asks this before it replaces Windows Task Manager.
     pub(crate) replacement_test: Option<Nonce>,
+    /// `--demo <story>`: show a simulated PC instead of this one, for pictures and videos that
+    /// show nothing of the PC they were made on. The stories are those of the tests.
+    pub(crate) demo: Option<Story>,
+}
+
+/// Where the window gets its data.
+pub(crate) enum Source {
+    Live(Arc<LiveProbe>),
+    Demo(Arc<SimProbe>),
+}
+
+const DEMO: &str = "--demo";
+
+/// "cpu-hog" and "CpuHog" both name [`Story::CpuHog`].
+fn story(name: &str) -> Option<Story> {
+    let name = name.replace('-', "").to_lowercase();
+    Story::ALL
+        .iter()
+        .copied()
+        .find(|story| format!("{story:?}").to_lowercase() == name)
 }
 
 impl Args {
@@ -38,6 +59,11 @@ impl Args {
                 parsed.startup_bench = true;
             } else if word == arg::SELF_CHECK {
                 parsed.self_check = true;
+            } else if word == DEMO {
+                parsed.demo = args.peek().and_then(|next| story(next.to_str()?));
+                if parsed.demo.is_some() {
+                    args.next();
+                }
             } else if word == arg::REPLACEMENT_TEST {
                 parsed.replacement_test = args.peek().and_then(|next| next.to_str()?.parse().ok());
                 if parsed.replacement_test.is_some() {
@@ -66,18 +92,21 @@ pub(crate) fn run() {
     } else {
         startup::open_windows_task_manager
     });
-    // Its first snapshot is taken while the window opens (`contracts.md` 5.1, step 5).
-    let probe = match LiveProbe::start(ProbeOptions {
-        thresholds: Thresholds::default(),
-        history: Box::new(NoHistoryYet),
-        speed: Speed::default(),
-        on_session_end: Box::new(|| startup::end_process(0)),
-    }) {
-        Ok(probe) => Arc::new(probe),
-        Err(error) => {
-            eprintln!("Windows cannot be read: {error}");
-            startup::fail();
-        }
+    let probe = match args.demo {
+        Some(story) => Source::Demo(demo(story)),
+        // Its first snapshot is taken while the window opens (`contracts.md` 5.1, step 5).
+        None => match LiveProbe::start(ProbeOptions {
+            thresholds: Thresholds::default(),
+            history: Box::new(NoHistoryYet),
+            speed: Speed::default(),
+            on_session_end: Box::new(|| startup::end_process(0)),
+        }) {
+            Ok(probe) => Source::Live(Arc::new(probe)),
+            Err(error) => {
+                eprintln!("Windows cannot be read: {error}");
+                startup::fail();
+            }
+        },
     };
     // Without a graphics session at first, because a failure to create one then is an error that
     // can be handled. The default start panics.
@@ -102,6 +131,23 @@ pub(crate) fn run() {
     });
 }
 
+/// Plays the story in real time: a snapshot each second, from a thread of its own.
+fn demo(story: Story) -> Arc<SimProbe> {
+    // A fixed start, so that every picture of a story shows the same PC.
+    let probe = Arc::new(SimProbe::new(story, 7, 1_766_000_000));
+    let player = probe.clone();
+    std::thread::spawn(move || {
+        let begins = player.begins().0;
+        let start = std::time::Instant::now();
+        loop {
+            let elapsed = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
+            player.pump(Mono(begins.saturating_add(elapsed)));
+            std::thread::sleep(Duration::from_millis(250));
+        }
+    });
+    probe
+}
+
 /// The history follows in its own step. Until then nothing is kept.
 struct NoHistoryYet;
 
@@ -124,5 +170,10 @@ mod tests {
         let test = parse(&["--replacement-test", &nonce.to_string()]);
         assert_eq!(test.replacement_test, Some(nonce));
         assert_eq!(parse(&["--replacement-test", "x"]).replacement_test, None);
+        assert_eq!(
+            parse(&["--demo", "cpu-hog"]).demo,
+            Some(super::Story::CpuHog)
+        );
+        assert_eq!(parse(&["--demo", "nothing"]), Args::default());
     }
 }

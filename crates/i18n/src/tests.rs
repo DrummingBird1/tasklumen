@@ -122,3 +122,47 @@ fn the_parts_of_windows_have_names_too() {
     );
     assert_eq!(texts.title(&Title::VirtualMachines), "Virtual machines");
 }
+
+#[test]
+fn every_reason_note_and_button_of_the_rules_has_a_text() {
+    use tasklumen_core::model::{Page, PageRef, PerfView, RowRef};
+    use tasklumen_core::rules::{ActionId, NoteId, ReasonId, SettingsLink};
+    let texts = Texts::english();
+    let has = |id: &str| texts.bundle.get_message(id).is_some();
+    for reason in ReasonId::ALL {
+        assert!(has(reason.name()), "{reason}");
+    }
+    for note in NoteId::ALL {
+        assert!(has(note.name()), "{note}");
+    }
+    let page = |page| {
+        ActionId::OpenPage(PageRef {
+            page,
+            sort: None,
+            select: None,
+        })
+    };
+    let actions = [
+        ActionId::AskToClose,
+        ActionId::AskToReopen,
+        page(Page::MemoryMap),
+        page(Page::Details),
+        page(Page::Performance(PerfView::Memory)),
+        page(Page::Startup),
+        page(Page::Processes),
+        ActionId::OpenPage(PageRef {
+            page: Page::Processes,
+            sort: None,
+            select: Some(RowRef::App(GroupId(1))),
+        }),
+        ActionId::OpenSettings(SettingsLink::WindowsSecurity),
+        ActionId::OpenSettings(SettingsLink::StorageSense),
+        ActionId::AboutService,
+        ActionId::CoolingHelp,
+        ActionId::RecordMinute,
+        ActionId::StillSlow,
+    ];
+    for action in actions {
+        assert!(has(action.label()), "{}", action.label());
+    }
+}
