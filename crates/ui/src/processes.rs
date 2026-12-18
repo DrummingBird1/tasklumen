@@ -386,6 +386,64 @@ fn state(
     texts.text(id, &[])
 }
 
+/// What the selected row allows (`system.md` 10.1).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Target {
+    pub(crate) name: String,
+    /// The processes it is made of: all of an app, or one.
+    pub(crate) ids: Vec<ProcId>,
+    /// It has a window of this user that can be asked to close.
+    pub(crate) closable: bool,
+    /// A part of Windows: it is not offered to end it.
+    pub(crate) windows: bool,
+}
+
+pub(crate) fn target(
+    snapshot: Option<&Snapshot>,
+    selected: RowRef,
+    texts: &Texts,
+) -> Option<Target> {
+    let snapshot = snapshot?;
+    let apps = snapshot.apps.data.value()?;
+    let procs = snapshot.procs.data.value()?;
+    let of = |group: &AppGroup| {
+        (
+            group.closable == Sig::Value(true) && group.section != Section::Windows,
+            group.section == Section::Windows,
+        )
+    };
+    match selected {
+        RowRef::App(id) => {
+            let group = apps.group(id)?;
+            let (closable, windows) = of(group);
+            // The process that gives the app its name ends last: it may take the others along.
+            let mut ids: Vec<ProcId> = group
+                .members
+                .iter()
+                .copied()
+                .filter(|id| *id != group.lead)
+                .collect();
+            ids.push(group.lead);
+            Some(Target {
+                name: texts.title(&group.title),
+                ids,
+                closable,
+                windows,
+            })
+        }
+        RowRef::Process(id) => {
+            let row = procs.get(id)?;
+            let (closable, windows) = apps.group(row.group).map_or((false, true), of);
+            Some(Target {
+                name: row.name.to_string(),
+                ids: vec![id],
+                closable,
+                windows,
+            })
+        }
+    }
+}
+
 /// The processes that the table needs the expensive columns for: those of opened apps.
 pub(crate) fn shown(snapshot: Option<&Snapshot>, view: &View) -> Vec<ProcId> {
     let Some(apps) = snapshot.and_then(|snapshot| snapshot.apps.data.value()) else {

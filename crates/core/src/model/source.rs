@@ -1,8 +1,8 @@
 //! The connection between a source of data and everybody who shows or uses it.
 
 use super::{
-    Answer, Column, ColumnSet, DiskId, GpuId, GroupId, Mono, NicId, ProcId, Query, RequestId,
-    SignalSet, Snapshot, Statics,
+    Answer, Column, ColumnSet, DiskId, GpuId, GroupId, Mono, NicId, ProcId, Query, Refused,
+    RequestId, SignalSet, Snapshot, Statics,
 };
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
@@ -37,6 +37,16 @@ pub trait ProbeSource: Send + Sync {
 
     /// Moves a source on that has no thread of its own. The others have nothing to do here.
     fn pump(&self, _now: Mono) {}
+}
+
+/// What the window can do to other programs, always after a click of the user (`system.md` 10.2).
+pub trait Actions: Send + Sync {
+    /// Asks the apps of these processes to close, as the close button of their windows does, so
+    /// that each can ask about unsaved work. Nothing is ended by force.
+    fn ask_to_close(&self, ids: &[ProcId]) -> Result<(), Refused>;
+
+    /// Ends this process at once. A process that Windows needs is refused.
+    fn end(&self, id: ProcId) -> Result<(), Refused>;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

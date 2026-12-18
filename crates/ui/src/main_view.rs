@@ -11,7 +11,7 @@ use gpui_kit::{
 };
 use std::sync::Arc;
 pub use tasklumen_core::model::Page;
-use tasklumen_core::model::{Consumer, ProbeSource, Snapshot};
+use tasklumen_core::model::{Actions, Consumer, ProbeSource, Snapshot};
 use tasklumen_i18n::Texts;
 
 /// What the app wants to hear about the start.
@@ -43,12 +43,18 @@ pub struct MainView {
     page: Page,
     /// How the table on Processes is sorted, and what is selected and opened in it.
     table: processes::View,
+    actions: Arc<dyn Actions>,
+    /// The question before a task is ended (`system.md` 10.2).
+    question: Option<processes::Target>,
+    /// What came of the last action, under the commands.
+    note: Option<String>,
     _news: Task<()>,
 }
 
 impl MainView {
     pub fn new(
         source: Arc<dyn ProbeSource>,
+        actions: Arc<dyn Actions>,
         texts: Arc<Texts>,
         started: Started,
         window: &mut Window,
@@ -76,6 +82,9 @@ impl MainView {
             settled: Some(started.settled),
             page: started.page,
             table: processes::View::default(),
+            actions,
+            question: None,
+            note: None,
             _news: news,
         };
         view.demand();

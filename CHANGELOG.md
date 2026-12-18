@@ -19,3 +19,5 @@ Nothing has been released yet.
 - A list of pages at the start of the window, and the page Processes: the apps by section, sorted by any
   column with bars, the app of the finding lit, and an app's processes one click away.
 - `--page processes` opens the window on Processes.
+- On Processes, "Ask to close" and "End task" for the selected app or process. "End task" asks first,
+  with the way that loses nothing as the main button. Parts of Windows are not ended from here.

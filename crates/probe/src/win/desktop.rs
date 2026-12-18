@@ -70,6 +70,10 @@ impl Window {
         (!window.is_invalid()).then_some(Self(window))
     }
 
+    pub(crate) fn raw(self) -> HWND {
+        self.0
+    }
+
     pub(crate) fn number(self) -> isize {
         self.0.0.expose_provenance().cast_signed()
     }
