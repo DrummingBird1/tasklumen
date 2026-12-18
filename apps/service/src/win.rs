@@ -32,6 +32,7 @@ use windows::Win32::Foundation::ERROR_ACCESS_DENIED;
 pub(crate) fn run() -> ExitCode {
     // The service never shows a window, but calls to the window system stay possible: the libraries
     // for sessions, events and COM have not been tried without them.
+    harden::abort_on_panic();
     let missing = harden::at_start().and_then(|()| harden::forbid_foreign_code());
     let missing = match missing {
         Ok(missing) => missing,

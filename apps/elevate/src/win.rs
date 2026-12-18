@@ -36,6 +36,7 @@ pub(crate) fn run() -> ExitCode {
 }
 
 fn obey() -> Result<(), Refused> {
+    harden::abort_on_panic();
     harden::at_start()?;
     // What this Windows does not have is only a second line of defence, and nobody is here to be
     // told.

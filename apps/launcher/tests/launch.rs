@@ -313,6 +313,23 @@ fn a_hanging_tasklumen_is_left_alone() {
     assert!(pc.nothing_opened());
 }
 
+/// Any program of the user could say that it is Tasklumen and that its window is there.
+#[test]
+fn a_stranger_that_says_it_has_shown_itself_is_not_believed() {
+    let pc = Pc::new();
+    let version = AppVersion::new(VERSION).unwrap();
+    let mut stranger = claim_at(&pc.instance(), &version).unwrap().unwrap();
+    stranger
+        .serve(|request| match request {
+            AppRequest::Show { .. } => Some(AppReply::Shown),
+            _ => None,
+        })
+        .unwrap();
+    let code = pc.run(Entry::Ifeo, LONG);
+    assert_eq!(code, exit::OPENED_WINDOWS_TASK_MANAGER);
+    assert!(pc.task_manager_opened());
+}
+
 #[test]
 fn signing_in_never_opens_windows_task_manager() {
     let pc = Pc::new();

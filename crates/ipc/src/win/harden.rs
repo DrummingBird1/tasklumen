@@ -27,6 +27,18 @@ pub fn at_start() -> Result<()> {
         .context("end the program when its heap is damaged")
 }
 
+/// A program with administrator rights never goes on after a panic, also where a loop catches
+/// panics of its work, and also in a build whose profile unwinds (`quick`, `release`): the hook runs
+/// before anything is unwound. Not for the launcher, which must still open Windows Task Manager, and
+/// not in a test, which wants to see its panics.
+pub fn abort_on_panic() {
+    let report = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        report(info);
+        std::process::abort();
+    }));
+}
+
 type Policy = (PROCESS_MITIGATION_POLICY, u32, &'static str);
 
 /// Each number is the flags of the policy, of which the structures of Windows consist.

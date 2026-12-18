@@ -71,6 +71,7 @@ struct Setup {
 
 impl Setup {
     fn begin() -> Outcome<u32> {
+        harden::abort_on_panic();
         harden::at_start()?;
         let is_elevated = Token::of_this_process()?.facts()?.elevated;
         if is_elevated {

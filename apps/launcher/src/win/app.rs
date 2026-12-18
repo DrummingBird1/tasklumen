@@ -5,9 +5,11 @@ use super::{Outcome, World, rest};
 use crate::decide::Drop;
 use crate::entry::Entry;
 use std::os::windows::io::AsHandle;
+use std::path::Path;
 use tasklumen_ipc::names::{arg, exit, object};
 use tasklumen_ipc::win::error::Result;
 use tasklumen_ipc::win::event::Event;
+use tasklumen_ipc::win::file::FileId;
 use tasklumen_ipc::win::instance::{self, Found, Handover};
 use tasklumen_ipc::win::process::Process;
 use tasklumen_ipc::win::random;
@@ -30,7 +32,7 @@ pub(super) fn show(world: &World, facts: &Facts, drop: Drop) -> Outcome {
         Drop::ParentProcess => shell::start_as_user(&facts.shell, app, arguments, speed),
     };
     loop {
-        match instance::find_at(&world.instance) {
+        match instance::find_at(&world.instance).map(|found| believed(found, app)) {
             // Somebody has the icon already.
             Ok(Found::Running(_) | Found::Unreachable) if quiet => return Outcome::Done,
             Ok(Found::Nobody) if quiet => {
@@ -49,6 +51,26 @@ pub(super) fn show(world: &World, facts: &Facts, drop: Drop) -> Outcome {
             Ok(Found::Unreachable) | Err(_) => return otherwise,
         }
     }
+}
+
+/// Any program of the user can create the entry of the one Tasklumen and answer that its window is
+/// there. Only the program that this launcher would start is believed. Another one, also a portable
+/// copy, counts as one that nobody can reach, so the user gets Windows Task Manager.
+fn believed(found: Found, app: &Path) -> Found {
+    match found {
+        Found::Running(running) if !is_same_program(&running, app) => Found::Unreachable,
+        found => found,
+    }
+}
+
+fn is_same_program(running: &instance::Running, app: &Path) -> bool {
+    let id = |path: &Path| FileId::of_path(path).ok();
+    running
+        .process
+        .image()
+        .ok()
+        .and_then(|image| Some(id(&image)? == id(app)?))
+        .unwrap_or(false)
 }
 
 fn start_and_wait(
