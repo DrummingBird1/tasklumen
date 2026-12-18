@@ -267,6 +267,16 @@ note-record = Nothing is sent. The recording is kept only if you save it.
 action-ask-close = Ask { $app } to close
 action-show-app = Show this app
 action-about-service = About the service
+action-show-memory = Show what is using memory
+action-show-processes = Show apps by use
+action-show-details = Show process details
+action-show-performance = Show performance
+action-show-startup = Show startup apps
+action-open-settings = Open Windows settings
+action-open-security = Open Windows Security
+action-cooling-help = Show cooling tips
+action-record = Record one minute on this PC
+action-feels-slow = It still feels slow
 nav-look-back = Look back
 
 ## The picture (proof.md 6).

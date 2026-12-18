@@ -1,7 +1,8 @@
 use crate::{now, theme::Tokens};
 use gpui_kit::{
-    Context, FontWeight, HighlightStyle, Hsla, IntoElement, ParentElement as _, Render,
-    Styled as _, StyledText, Task, UnderlineStyle, Window,
+    Context, FontWeight, HighlightStyle, Hsla, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, StyledText, Task,
+    UnderlineStyle, Window,
     component::{ActiveTheme as _, Theme, h_flex, v_flex},
     div, px,
 };
@@ -104,13 +105,203 @@ impl Render for MainView {
         }
 
         let tokens = Tokens::get();
-        let palette = tokens.system(cx.theme().mode.is_dark());
+        let palette = tokens.system(cx.theme().mode.is_dark()).clone();
         let sentence = now::sentence(snapshot, &self.texts);
+        let block = now::block(snapshot, &self.texts);
         let readings = now::readings(snapshot, &self.texts);
-        // The steps of size and the page of `system.md` 7 come with the page Now.
+        // The steps of size and the picture of `system.md` 7 and 8 come with the pictures.
         let words = tokens.role("sentence-40");
-        let name = tokens.role("small");
+        let lead = tokens.role("lead");
+        let body = tokens.role("body");
+        let small = tokens.role("small");
         let value = tokens.role("value-l");
+        let text = |role: crate::theme::TypeRole| {
+            div()
+                .font_family(role.family)
+                .font_weight(role.weight)
+                .text_size(role.size)
+                .line_height(role.line)
+        };
+
+        let mut words_block = v_flex().items_start().w(px(420.)).max_w_full();
+        if let Some(state) = &block.state {
+            words_block = words_block.child(
+                text(body)
+                    .font_weight(body.strong)
+                    .mb(px(8.))
+                    .child(state.clone()),
+            );
+        }
+        if let Some(reason) = &block.reason {
+            words_block = words_block.child(
+                text(lead).children(
+                    reason
+                        .paragraphs
+                        .iter()
+                        .map(|spans| paragraph(spans, lead.strong, palette.rule_strong)),
+                ),
+            );
+        }
+        if matches!(
+            now::verdict(snapshot).state,
+            tasklumen_core::rules::VerdictState::Calm
+        ) {
+            for note in &block.also {
+                words_block = words_block.child(
+                    text(body).text_color(palette.ink_2).mb(px(8.)).children(
+                        note.paragraphs
+                            .iter()
+                            .map(|spans| paragraph(spans, body.strong, palette.rule_strong)),
+                    ),
+                );
+            }
+        }
+        if let Some(sure) = &block.sure {
+            words_block = words_block.child(
+                text(body)
+                    .mt(px(8.))
+                    .text_color(palette.ink_3)
+                    .child(sure.clone()),
+            );
+        }
+        if let Some((count, needed)) = block.progress {
+            let label = self
+                .texts
+                .text(
+                    "checking-progress",
+                    &[
+                        ("count", tasklumen_i18n::Value::Number(f64::from(count))),
+                        ("needed", tasklumen_i18n::Value::Number(f64::from(needed))),
+                    ],
+                )
+                .unwrap_or_default();
+            words_block = words_block.child(text(lead).child(label)).child(
+                h_flex()
+                    .mt(px(12.))
+                    .gap(px(4.))
+                    .children((0..needed.min(20)).map(|step| {
+                        let done = step < count;
+                        div()
+                            .w(px(24.))
+                            .h(px(6.))
+                            .border_1()
+                            .border_color(palette.control_edge)
+                            .bg(if done { palette.ink_2 } else { palette.layer })
+                    })),
+            );
+        }
+        if let Some(button) = &block.button {
+            let settings = button.settings();
+            let face = if button.outlined {
+                div()
+                    .border_1()
+                    .border_color(palette.control_edge)
+                    .text_color(palette.ink)
+            } else {
+                div().bg(palette.accent).text_color(on(palette.accent))
+            };
+            words_block = words_block.child(
+                face.id("now-button")
+                    .mt(px(24.))
+                    .h(px(36.))
+                    .px(px(16.))
+                    .flex()
+                    .items_center()
+                    .rounded(px(4.))
+                    .font_family(body.family)
+                    .text_size(body.size)
+                    .font_weight(body.strong)
+                    .cursor_pointer()
+                    // The other buttons lead to pages, which come with the window around the pages.
+                    .on_click(move |_, _, cx| {
+                        if let Some(link) = settings {
+                            cx.open_url(link.uri());
+                        }
+                    })
+                    .child(button.label.clone()),
+            );
+        }
+        if let Some(note) = &block.note {
+            words_block = words_block.child(
+                text(small)
+                    .mt(px(8.))
+                    .text_color(palette.ink_2)
+                    .child(note.clone()),
+            );
+        }
+        if let Some(second) = &block.second {
+            words_block = words_block.child(
+                text(body)
+                    .mt(px(8.))
+                    .h(px(32.))
+                    .flex()
+                    .items_center()
+                    .text_color(palette.ink_2)
+                    .child(second.clone()),
+            );
+        }
+
+        let also = (!block.also.is_empty()
+            && !matches!(
+                now::verdict(snapshot).state,
+                tasklumen_core::rules::VerdictState::Calm
+                    | tasklumen_core::rules::VerdictState::Checking
+            ))
+        .then(|| {
+            let word = self.texts.text("also", &[]).unwrap_or_default();
+            h_flex()
+                .items_start()
+                .gap(px(8.))
+                .child(text(body).font_weight(body.strong).child(word))
+                .child(v_flex().children(block.also.iter().map(|finding| {
+                    text(body).text_color(palette.ink_2).children(
+                        finding
+                            .paragraphs
+                            .iter()
+                            .map(|spans| paragraph(spans, body.strong, palette.rule_strong)),
+                    )
+                })))
+        });
+
+        let strip =
+            h_flex()
+                .w_full()
+                .items_start()
+                .pt(px(16.))
+                .border_t_1()
+                .border_color(palette.rule)
+                .gap(px(16.))
+                .children(readings.into_iter().map(|reading| {
+                    let tube = div()
+                        .w(px(6.))
+                        .h(px(36.))
+                        .flex()
+                        .flex_col()
+                        .justify_end()
+                        .bg(palette.slot)
+                        .border_1()
+                        .border_color(palette.slot_edge)
+                        .children(reading.fill.map(|fill| {
+                            div()
+                                .w_full()
+                                .h(px((34. * fill.clamp(0., 1.)).max(1.)))
+                                .bg(palette.column)
+                        }));
+                    h_flex()
+                        .flex_1()
+                        .items_start()
+                        .gap(px(10.))
+                        .child(tube)
+                        .child(
+                            v_flex()
+                                .child(text(small).text_color(palette.ink_2).child(reading.name))
+                                .child(text(value).child(reading.value))
+                                .children(reading.detail.map(|detail| {
+                                    text(small).text_color(palette.ink_3).child(detail)
+                                })),
+                        )
+                }));
+
         v_flex()
             .size_full()
             .items_start()
@@ -133,30 +324,19 @@ impl Render for MainView {
                             .child(paragraph(spans, words.strong, palette.rule_strong))
                     })),
             )
+            .child(words_block)
             .child(div().flex_grow(1.))
-            .child(
-                h_flex()
-                    .gap(px(32.))
-                    .children(readings.into_iter().map(|(label, reading)| {
-                        v_flex()
-                            .child(
-                                div()
-                                    .font_family(name.family)
-                                    .text_size(name.size)
-                                    .line_height(name.line)
-                                    .text_color(palette.ink_3)
-                                    .child(label),
-                            )
-                            .child(
-                                div()
-                                    .font_family(value.family)
-                                    .text_size(value.size)
-                                    .line_height(value.line)
-                                    .font_weight(value.strong)
-                                    .child(reading),
-                            )
-                    })),
-            )
+            .children(also)
+            .child(strip)
+    }
+}
+
+/// Black or white, whichever reads better on a face of this colour.
+fn on(face: Hsla) -> Hsla {
+    if face.l > 0.6 {
+        gpui_kit::black()
+    } else {
+        gpui_kit::white()
     }
 }
 

@@ -59,6 +59,12 @@ impl Texts {
 
     /// What a rule says, with its marks.
     pub fn sentence(&self, variant: VariantId, args: &Args) -> Sentence {
+        self.marked(variant.name(), args)
+    }
+
+    /// Any message with the values of a rule: a sentence, a reason, a note, a button. Without the
+    /// message, its id, so that a missing text is seen and not hidden.
+    pub fn marked(&self, id: &str, args: &Args) -> Sentence {
         let mut values = FluentArgs::new();
         for (name, arg) in args.iter() {
             let value = match arg {
@@ -67,9 +73,7 @@ impl Texts {
             };
             values.set(name.name(), value.to_fluent());
         }
-        let text = self
-            .format(variant.name(), &values)
-            .unwrap_or_else(|| variant.name().to_owned());
+        let text = self.format(id, &values).unwrap_or_else(|| id.to_owned());
         Sentence::parse(&text)
     }
 
