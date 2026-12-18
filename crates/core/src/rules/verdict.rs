@@ -206,6 +206,12 @@ impl Args {
     }
 }
 
+impl FromIterator<(ArgName, Arg)> for Args {
+    fn from_iter<I: IntoIterator<Item = (ArgName, Arg)>>(args: I) -> Self {
+        Self(args.into_iter().collect())
+    }
+}
+
 impl<const N: usize> From<[(ArgName, Arg); N]> for Args {
     fn from(args: [(ArgName, Arg); N]) -> Self {
         Self(args.into())

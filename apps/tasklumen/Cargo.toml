@@ -18,7 +18,9 @@ anyhow.workspace = true
 gpui-fast-d3d11.workspace = true
 parking_lot.workspace = true
 serde_json.workspace = true
+tasklumen-core.workspace = true
 tasklumen-ipc.workspace = true
+tasklumen-probe = { workspace = true, features = ["engine"] }
 tasklumen-ui.workspace = true
 windows = { workspace = true, features = [
   "Win32_Foundation",
