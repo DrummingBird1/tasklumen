@@ -100,6 +100,37 @@ jobs:
       - name: Starts that go wrong, with the real Windows Task Manager
         run: cargo test --profile quick -p tasklumen --features fault-switches --locked -- --include-ignored
 
+  # Setup as people download it: install, again, replace Windows Task Manager and back, uninstall,
+  # then the per-user copy. It changes the PC, so it runs only here, never on a PC of ours.
+  lifecycle:
+    name: Install and uninstall (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, os: windows-2025 }
+          - { arch: arm64, os: windows-11-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Make setup and the portable ZIP
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: cargo xtask package --quick --arch "$env:ARCH"
+      - name: Install, check and uninstall
+        shell: pwsh
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: .github/scripts/lifecycle.ps1 -Setup "target/package/$env:ARCH/tasklumen-setup-$env:ARCH.exe"
   vendor:
     name: Patched crates match their patches
     runs-on: ubuntu-24.04
@@ -191,7 +222,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [format, portable, check, app, vendor, dependencies, secrets, workflows]
+    needs: [format, portable, check, app, lifecycle, vendor, dependencies, secrets, workflows]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
