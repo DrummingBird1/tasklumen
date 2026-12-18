@@ -140,7 +140,7 @@ mod tests {
         assert_eq!(known(&StartInfo::default(), 26_100), None);
     }
 
-    /// Not every Windows counts all of it: on GitHub's x64 machine it was less. That is why the app
+    /// Not every Windows counts it: on GitHub's x64 machine it was nothing. That is why the app
     /// tests it. The number is printed, to see what each Windows does.
     #[test]
     fn what_was_written_is_counted_or_the_test_can_say_so() {
@@ -152,7 +152,9 @@ mod tests {
         eprintln!("written {SIZE}, counted {counted}");
         let name = format!("disk-test-{}.tmp", std::process::id());
         assert!(!folder.join(name).exists());
-        assert_eq!(test(Some(&folder)), Ok(true));
+        // On GitHub's x64 machine Windows counted nothing at all, and the test has to say so.
+        let right = before.read > 0 || counted >= SIZE as u64;
+        assert_eq!(test(Some(&folder)), Ok(right));
     }
 
     #[test]
