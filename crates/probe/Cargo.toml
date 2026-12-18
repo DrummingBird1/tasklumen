@@ -1,0 +1,87 @@
+[package]
+name = "tasklumen-probe"
+description = "Reads processes, processor, memory, disks, network and graphics from Windows"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[features]
+# What only the optional service needs: network traffic for each process.
+service = ["windows/Win32_System_Diagnostics_Etw", "windows/Win32_System_Time"]
+
+# On other systems the crate is empty, so that `cargo check --workspace` still works there.
+[target.'cfg(windows)'.dependencies]
+async-channel.workspace = true
+log.workspace = true
+parking_lot.workspace = true
+smallvec.workspace = true
+tasklumen-core.workspace = true
+windows = { workspace = true, features = [
+  "Wdk_Foundation",
+  "Wdk_Graphics_Direct3D",
+  "Wdk_Storage_FileSystem",
+  "Wdk_System_SystemInformation",
+  "Wdk_System_SystemServices",
+  "Wdk_System_Threading",
+  "Win32_Devices_DeviceAndDriverInstallation",
+  "Win32_Devices_Display",
+  "Win32_Devices_Properties",
+  "Win32_Foundation",
+  "Win32_Graphics_Dwm",
+  "Win32_Graphics_Gdi",
+  "Win32_NetworkManagement_IpHelper",
+  "Win32_NetworkManagement_Ndis",
+  "Win32_NetworkManagement_WiFi",
+  "Win32_Networking_NetworkListManager",
+  "Win32_Networking_WinSock",
+  "Win32_Security",
+  "Win32_Security_Cryptography",
+  "Win32_Security_WinTrust",
+  "Win32_Storage_EnhancedStorage",
+  "Win32_Storage_FileSystem",
+  "Win32_Storage_Nvme",
+  "Win32_Storage_Packaging_Appx",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Diagnostics_Debug",
+  "Win32_System_EventLog",
+  "Win32_System_IO",
+  "Win32_System_Ioctl",
+  "Win32_System_JobObjects",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Ole",
+  "Win32_System_Performance",
+  "Win32_System_Power",
+  "Win32_System_ProcessStatus",
+  "Win32_System_Registry",
+  "Win32_System_RemoteDesktop",
+  "Win32_System_RestartManager",
+  "Win32_System_SecurityCenter",
+  "Win32_System_Services",
+  "Win32_System_SystemInformation",
+  "Win32_System_SystemServices",
+  "Win32_System_TaskScheduler",
+  "Win32_System_Threading",
+  "Win32_System_UpdateAgent",
+  "Win32_System_Variant",
+  "Win32_System_WindowsProgramming",
+  "Win32_UI_HiDpi",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_PropertiesSystem",
+  "Win32_UI_WindowsAndMessaging",
+] }
+windows-registry.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+proptest.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

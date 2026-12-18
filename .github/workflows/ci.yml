@@ -41,8 +41,10 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install
-      - run: cargo clippy -p tasklumen-core -p tasklumen-vendor-tests --all-targets --locked -- -D warnings
-      - run: cargo test -p tasklumen-core -p tasklumen-vendor-tests --locked
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo clippy -p tasklumen-core -p tasklumen-i18n -p tasklumen-vendor-tests --all-targets --locked -- -D warnings
+      - run: cargo test -p tasklumen-core -p tasklumen-i18n -p tasklumen-vendor-tests --locked
+      - run: cargo check -p tasklumen-core -p tasklumen-i18n --target wasm32-unknown-unknown --locked
 
   check:
     name: Lint and test (${{ matrix.arch }})
@@ -65,7 +67,7 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo clippy --workspace --all-targets --features tasklumen/fault-switches --locked -- -D warnings
-      - run: cargo test --workspace --features tasklumen/fault-switches --locked
+      - run: cargo test --workspace --features tasklumen/fault-switches --locked --no-fail-fast
 
   app:
     name: Build and start (${{ matrix.arch }})
