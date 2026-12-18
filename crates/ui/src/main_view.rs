@@ -109,6 +109,12 @@ impl Render for MainView {
         let sentence = now::sentence(snapshot, &self.texts);
         let block = now::block(snapshot, &self.texts);
         let readings = now::readings(snapshot, &self.texts);
+        let verdict = now::verdict(snapshot);
+        let outlined = now::outlined(&verdict);
+        let chart = now::chart(snapshot, &self.texts);
+        // The face of the stroke at size 40 (`system.md` 8.1). Early or ended, there is no light.
+        let light = (!outlined && verdict.state == tasklumen_core::rules::VerdictState::Finding)
+            .then_some((palette.lit, 5.));
         // The steps of size and the picture of `system.md` 7 and 8 come with the pictures.
         let words = tokens.role("sentence-40");
         let lead = tokens.role("lead");
@@ -319,15 +325,140 @@ impl Render for MainView {
                     .text_size(words.size)
                     .line_height(words.line)
                     .children(sentence.paragraphs.iter().map(|spans| {
-                        div()
-                            .w_full()
-                            .child(paragraph(spans, words.strong, palette.rule_strong))
+                        div().w_full().child(lit_paragraph(
+                            spans,
+                            words.strong,
+                            palette.rule_strong,
+                            light,
+                        ))
                     })),
             )
-            .child(words_block)
+            .child(
+                h_flex()
+                    .w_full()
+                    .items_end()
+                    .gap(px(40.))
+                    .child(words_block)
+                    .children(chart.map(|chart| picture(chart, outlined, &palette, small, value))),
+            )
             .child(div().flex_grow(1.))
             .children(also)
             .child(strip)
+    }
+}
+
+/// The columns of the apps, or one reading over the last minute, on a common ground line
+/// (`system.md` 8.2 and 8.3).
+fn picture(
+    chart: now::Chart,
+    outlined: bool,
+    palette: &crate::theme::Palette,
+    small: crate::theme::TypeRole,
+    value: crate::theme::TypeRole,
+) -> gpui_kit::AnyElement {
+    const HEIGHT: f32 = 200.;
+    let text = |role: crate::theme::TypeRole| {
+        div()
+            .font_family(role.family)
+            .text_size(role.size)
+            .line_height(role.line)
+    };
+    let fill = |lit: bool, hollow: bool| {
+        let column = div().w(px(9.));
+        if hollow || outlined {
+            column.border_1().border_color(if lit {
+                palette.ink_2
+            } else {
+                palette.control_edge
+            })
+        } else if lit {
+            column
+                .bg(palette.lit)
+                .border_r(px(2.))
+                .border_color(palette.lit_edge)
+        } else {
+            column.bg(palette.column)
+        }
+    };
+    match chart {
+        now::Chart::Columns(bars) => h_flex()
+            .flex_1()
+            .items_start()
+            .children(bars.into_iter().map(|bar| {
+                let height = (HEIGHT * bar.height).max(1.);
+                v_flex()
+                    .flex_1()
+                    .min_w(px(64.))
+                    .max_w(px(112.))
+                    .child(
+                        div()
+                            .h(px(HEIGHT))
+                            .flex()
+                            .flex_col()
+                            .justify_end()
+                            .border_b_1()
+                            .border_color(palette.rule_strong)
+                            .child(fill(bar.lit, bar.hollow).h(px(height))),
+                    )
+                    .child(
+                        text(value)
+                            .mt(px(6.))
+                            .font_weight(if bar.lit { value.strong } else { value.weight })
+                            .text_color(palette.ink)
+                            .pr(px(12.))
+                            .child(bar.value),
+                    )
+                    .child(
+                        text(small)
+                            .pr(px(12.))
+                            .text_color(palette.ink_2)
+                            .child(bar.name),
+                    )
+            }))
+            .into_any_element(),
+        now::Chart::Series { values, limit, now } => {
+            let last = values.len().saturating_sub(1);
+            let columns = h_flex()
+                .h(px(HEIGHT))
+                .items_end()
+                .gap(px(2.))
+                .border_b_1()
+                .border_color(palette.rule_strong)
+                .children(values.into_iter().enumerate().map(|(at, share)| {
+                    let newest = at == last;
+                    match share {
+                        Some(share) => fill(newest, false)
+                            .w(px(if newest { 6. } else { 2. }))
+                            .h(px((HEIGHT * share).max(1.))),
+                        None => div().w(px(2.)),
+                    }
+                }));
+            let line = limit.map(|(at, words)| {
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .bottom(px(HEIGHT * at))
+                    .border_t_1()
+                    .border_color(palette.ink_2)
+                    .child(
+                        text(small)
+                            .absolute()
+                            .bottom(px(3.))
+                            .left_0()
+                            .px(px(4.))
+                            .bg(palette.layer)
+                            .text_color(palette.ink_2)
+                            .child(words),
+                    )
+            });
+            v_flex()
+                .flex_1()
+                .items_end()
+                .child(div().relative().child(columns).children(line))
+                .child(text(value).mt(px(6.)).font_weight(value.strong).child(now))
+                .into_any_element()
+        }
     }
 }
 
@@ -343,17 +474,34 @@ fn on(face: Hsla) -> Hsla {
 /// One paragraph of the sentence. The subject, the word for a resource and the name of an app are
 /// strong; a resource also has a thin line (`system.md` 7).
 fn paragraph(spans: &[tasklumen_i18n::Span], strong: FontWeight, line: Hsla) -> StyledText {
+    lit_paragraph(spans, strong, line, None)
+}
+
+/// The same, with the line of the light under the lit words: `(colour, thickness)`.
+fn lit_paragraph(
+    spans: &[tasklumen_i18n::Span],
+    strong: FontWeight,
+    line: Hsla,
+    light: Option<(Hsla, f32)>,
+) -> StyledText {
     let mut text = String::new();
     let mut highlights = Vec::new();
     for span in spans {
         let start = text.len();
         text.push_str(&span.text);
         if span.lit || span.res || span.app {
-            let underline = span.res.then(|| UnderlineStyle {
-                thickness: px(1.),
-                color: Some(line),
-                ..Default::default()
-            });
+            let underline = match (span.lit, light) {
+                (true, Some((colour, thickness))) => Some(UnderlineStyle {
+                    thickness: px(thickness),
+                    color: Some(colour),
+                    ..Default::default()
+                }),
+                _ => span.res.then(|| UnderlineStyle {
+                    thickness: px(1.),
+                    color: Some(line),
+                    ..Default::default()
+                }),
+            };
             highlights.push((
                 start..text.len(),
                 HighlightStyle {

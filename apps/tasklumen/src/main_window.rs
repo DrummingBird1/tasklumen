@@ -1,5 +1,5 @@
 use crate::{
-    app::Args,
+    app::{Args, Source},
     marks::{self, Mark},
     startup,
 };
@@ -11,7 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tasklumen_core::model::{Consumer, ProbeSource};
-use tasklumen_probe::{LiveProbe, StartInfo};
+use tasklumen_probe::StartInfo;
 use tasklumen_ui::{
     MainView, Started, Texts,
     gpui_kit::{
@@ -21,11 +21,7 @@ use tasklumen_ui::{
 };
 
 /// Connects to the graphics system if that was not done yet, and opens the main window.
-pub(crate) async fn open(
-    args: Args,
-    probe: Arc<LiveProbe>,
-    cx: &mut AsyncApp,
-) -> anyhow::Result<()> {
+pub(crate) async fn open(args: Args, probe: Source, cx: &mut AsyncApp) -> anyhow::Result<()> {
     #[cfg(feature = "fault-switches")]
     crate::faults::before_graphics()?;
     let attach = cx.update(|cx| match cx.graphical_environment() {
@@ -34,16 +30,21 @@ pub(crate) async fn open(
     });
     attach.await?;
     marks::reached(Mark::Attached);
-    probe.before_window_opens(Consumer::Window);
+    let live = match &probe {
+        Source::Live(probe) => Some(probe.clone()),
+        Source::Demo(_) => None,
+    };
+    if let Some(live) = &live {
+        live.before_window_opens(Consumer::Window);
+    }
     // The start is settled once (`contracts.md` 5.3). Only then may the probe do what would have
     // made the start slower. It writes nothing yet: there is no folder for data before the
     // settings come.
     let settle = {
-        let probe = probe.clone();
         let done = Rc::new(Cell::new(false));
         move || {
-            if !done.replace(true) {
-                probe.settled(StartInfo::default());
+            if let Some(live) = live.as_ref().filter(|_| !done.replace(true)) {
+                live.settled(StartInfo::default());
             }
         }
     };
@@ -75,7 +76,10 @@ pub(crate) async fn open(
                     settle();
                 }),
             };
-            let source: Arc<dyn ProbeSource> = probe;
+            let source: Arc<dyn ProbeSource> = match probe {
+                Source::Live(probe) => probe,
+                Source::Demo(probe) => probe,
+            };
             let view = cx.new(|cx| MainView::new(source, texts, started, window, cx));
             marks::reached(Mark::View);
             view

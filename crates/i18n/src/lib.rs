@@ -93,6 +93,14 @@ impl Texts {
         }
     }
 
+    /// One value as it is written in the language of the user: "4.1 GB", "Northwind Browser".
+    pub fn arg(&self, arg: &Arg) -> String {
+        match self.value(arg) {
+            Value::Text(text) => text,
+            Value::Number(number) => number.to_string(),
+        }
+    }
+
     fn value(&self, arg: &Arg) -> Value {
         let units = self.units;
         match arg {

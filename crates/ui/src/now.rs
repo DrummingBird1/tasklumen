@@ -3,7 +3,7 @@
 
 use tasklumen_core::model::{Ratio, Snapshot, Why};
 use tasklumen_core::rules::{
-    ActionId, ArgName, Args, Basis, Confidence, SettingsLink, Verdict, VerdictState,
+    ActionId, Arg, ArgName, Args, Basis, Confidence, SettingsLink, Verdict, VerdictState,
 };
 use tasklumen_i18n::{Sentence, Texts, Value};
 
@@ -150,6 +150,183 @@ fn sure(basis: Option<Basis>, confidence: Option<Confidence>, texts: &Texts) -> 
         .into_iter()
         .collect();
     texts.text(&id, &args)
+}
+
+/// The picture beside the block of words (`system.md` 8). The geometry of the stroke that joins the
+/// lit words to their column follows; here the lit column stands first and the words carry the line.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Chart {
+    /// Forms A, M and N: apps side by side, in one scale.
+    Columns(Vec<Bar>),
+    /// Form B: one reading over the last minute, newest at the end.
+    Series {
+        /// From 0 to 1 of the full height. `None`: no reading in that second.
+        values: Vec<Option<f32>>,
+        /// The line from which it counts, from 0 to 1, with its words.
+        limit: Option<(f32, String)>,
+        now: String,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Bar {
+    pub(crate) name: String,
+    pub(crate) value: String,
+    /// From 0 to 1 of the tallest.
+    pub(crate) height: f32,
+    pub(crate) lit: bool,
+    /// Free memory, or what would be good: drawn as an outline.
+    pub(crate) hollow: bool,
+}
+
+/// Whether the picture is drawn as outlines only: early, or ended (`system.md` 8.5).
+pub(crate) fn outlined(verdict: &Verdict) -> bool {
+    verdict.early || verdict.ended
+}
+
+pub(crate) fn chart(snapshot: Option<&Snapshot>, texts: &Texts) -> Option<Chart> {
+    use tasklumen_core::rules::{BarName, Picture};
+    let verdict = verdict(snapshot);
+    let lights = verdict.state == VerdictState::Finding;
+    let proof = verdict.proof.as_ref()?;
+    let text = |id: &str| texts.text(id, &[]).unwrap_or_else(|| id.to_owned());
+    let bar = |name: String, arg: &Arg, lit: bool, hollow: bool| Bar {
+        name,
+        value: texts.arg(arg),
+        height: size(arg).unwrap_or(0.),
+        lit,
+        hollow,
+    };
+    let mut bars = match &proof.picture {
+        Picture::None => return None,
+        Picture::Apps {
+            bars,
+            others,
+            no_app,
+            free,
+            ..
+        } => {
+            // At most four apps get a column with their name (`system.md` 8.2). The others join the
+            // bundle with their values, so that the labels add up to the total.
+            const NAMED: usize = 4;
+            let mut drawn: Vec<Bar> = bars
+                .iter()
+                .take(NAMED)
+                .map(|found| {
+                    let name = match &found.name {
+                        BarName::App(title) => texts.title(title),
+                        BarName::WindowsUpdate => text("title-windows-update"),
+                        BarName::WindowsSecurity => text("title-windows-security"),
+                    };
+                    bar(name, &found.value, lights && found.lit, false)
+                })
+                .collect();
+            // Apps without a column of their own, and memory of no app, are one bundle.
+            let unnamed = bars.iter().skip(NAMED).map(|found| &found.value);
+            let bundle = others
+                .iter()
+                .chain(no_app)
+                .chain(unnamed)
+                .try_fold(None::<Arg>, |total, next| match total {
+                    None => Some(Some(next.clone())),
+                    Some(total) => sum(&total, next).map(Some),
+                })
+                .flatten();
+            if let Some(bundle) = bundle {
+                let only_no_app = others.is_none() && bars.len() <= NAMED;
+                let name = if only_no_app {
+                    text("now-no-app")
+                } else {
+                    text("now-others")
+                };
+                drawn.push(bar(name, &bundle, false, false));
+            }
+            if let Some(free) = free {
+                drawn.push(bar(text("now-free"), free, false, true));
+            }
+            drawn
+        }
+        Picture::Pair { now, good } => vec![
+            bar(String::new(), now, lights, false),
+            bar(text("now-recommended"), good, false, true),
+        ],
+        Picture::Full { now, total } => vec![
+            bar(String::new(), now, lights, false),
+            bar(text("now-in-all"), total, false, true),
+        ],
+        Picture::Series {
+            signal,
+            values,
+            now,
+            limit,
+            ..
+        } => {
+            let full = match now {
+                Arg::Share(_) => 1.,
+                _ => {
+                    values
+                        .iter()
+                        .flatten()
+                        .copied()
+                        .chain(limit.as_ref().and_then(size))
+                        .fold(0., f32::max)
+                        * 1.1
+                }
+            };
+            let full = if full > 0. { full } else { 1. };
+            let limit = limit.as_ref().and_then(|limit| {
+                let at = size(limit)? / full;
+                let value = Value::Text(texts.arg(limit));
+                let signal = format!("{signal:?}").to_lowercase();
+                let id = match limit {
+                    Arg::Latency(_) => "line-slow",
+                    Arg::Bits(_) | Arg::Speed(_) => "line-full",
+                    _ if signal.contains("interrupt") => "line-interrupts",
+                    _ if signal.contains("perf") || signal.contains("speed") => "line-normal-speed",
+                    _ => "line-busy",
+                };
+                let words = texts.text(id, &[("limit", value)]).unwrap_or_default();
+                Some((at.clamp(0., 1.), words))
+            });
+            return Some(Chart::Series {
+                values: values
+                    .iter()
+                    .map(|value| value.map(|value| (value / full).clamp(0., 1.)))
+                    .collect(),
+                limit,
+                now: texts.arg(now),
+            });
+        }
+    };
+    // One scale for all: the tallest is full height.
+    let tallest = bars.iter().map(|bar| bar.height).fold(0., f32::max);
+    if tallest <= 0. {
+        return None;
+    }
+    for bar in &mut bars {
+        bar.height /= tallest;
+    }
+    Some(Chart::Columns(bars))
+}
+
+/// The size of a value, to compare it with others of the same kind.
+fn size(arg: &Arg) -> Option<f32> {
+    Some(match arg {
+        Arg::Bytes(bytes) => *bytes as f32,
+        Arg::Speed(value) | Arg::Bits(value) | Arg::Latency(value) => *value,
+        Arg::Share(share) => share.get(),
+        Arg::Count(count) => *count as f32,
+        _ => return None,
+    })
+}
+
+fn sum(a: &Arg, b: &Arg) -> Option<Arg> {
+    Some(match (a, b) {
+        (Arg::Bytes(a), Arg::Bytes(b)) => Arg::Bytes(a + b),
+        (Arg::Speed(a), Arg::Speed(b)) => Arg::Speed(a + b),
+        (Arg::Share(a), Arg::Share(b)) => Arg::Share(Ratio::try_from(a.get() + b.get()).ok()?),
+        _ => return None,
+    })
 }
 
 /// One cell of the foot strip (`system.md` 8.4).
