@@ -6,6 +6,13 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Tasklumen keeps a history of the last 30 days in `%LOCALAPPDATA%\Tasklumen\history.db`, or
+  beside a portable copy. It writes once a minute while the window is open, and before the PC
+  sleeps or Tasklumen ends. The pages that show it, and the settings to change or turn it off,
+  come next.
+
 ### Changed
 
 - There is one Tasklumen for each user. Starting it again brings the open window to the front,

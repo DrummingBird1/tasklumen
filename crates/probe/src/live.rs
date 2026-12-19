@@ -39,6 +39,7 @@ impl LiveProbe {
             history,
             speed,
             on_session_end,
+            on_sleep,
         } = options;
         let judge = Judge::new(facts()?, thresholds, history);
         let statics = Statics::at_start(
@@ -53,7 +54,7 @@ impl LiveProbe {
             shared: shared.clone(),
         };
         // It comes first, because the session can end at any moment.
-        notify::start(&shared, on_session_end)?;
+        notify::start(&shared, on_session_end, on_sleep)?;
         let device = device::start(&shared, entries)?;
         sampler::start(shared, entries, device, judge)?;
         Ok(probe)

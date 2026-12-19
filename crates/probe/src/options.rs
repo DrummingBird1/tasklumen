@@ -12,6 +12,9 @@ pub struct ProbeOptions {
     /// The user signs out, the PC shuts down, or setup replaces the program. The function has to
     /// save everything and end the process within 3 seconds.
     pub on_session_end: Box<dyn Fn() + Send>,
+    /// The PC goes to sleep. Windows waits about 2 seconds for the function, so it saves what
+    /// matters and nothing more.
+    pub on_sleep: Box<dyn Fn() + Send>,
 }
 
 /// What [`crate::LiveProbe::settled`] needs.

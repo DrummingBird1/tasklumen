@@ -32,10 +32,10 @@ use windows::{
             DBT_DEVTYP_DEVICEINTERFACE, DBT_DEVTYP_VOLUME, DEV_BROADCAST_DEVICEINTERFACE_W,
             DEV_BROADCAST_HDR, DEVICE_NOTIFY_WINDOW_HANDLE, DefWindowProcW, DestroyWindow,
             GWLP_USERDATA, GetWindowLongPtrW, PBT_APMPOWERSTATUSCHANGE, PBT_APMRESUMEAUTOMATIC,
-            PBT_POWERSETTINGCHANGE, RegisterClassW, RegisterDeviceNotificationW, SetWindowLongPtrW,
-            WINDOW_STYLE, WM_CLOSE, WM_DEVICECHANGE, WM_ENDSESSION, WM_POWERBROADCAST,
-            WM_QUERYENDSESSION, WM_WTSSESSION_CHANGE, WNDCLASSW, WS_EX_TOOLWINDOW,
-            WTS_SESSION_LOCK, WTS_SESSION_UNLOCK,
+            PBT_APMSUSPEND, PBT_POWERSETTINGCHANGE, RegisterClassW, RegisterDeviceNotificationW,
+            SetWindowLongPtrW, WINDOW_STYLE, WM_CLOSE, WM_DEVICECHANGE, WM_ENDSESSION,
+            WM_POWERBROADCAST, WM_QUERYENDSESSION, WM_WTSSESSION_CHANGE, WNDCLASSW,
+            WS_EX_TOOLWINDOW, WTS_SESSION_LOCK, WTS_SESSION_UNLOCK,
         },
     },
     core::{Error, GUID, PCWSTR, Result, w},
@@ -59,6 +59,8 @@ pub(crate) enum Report {
     Locked(bool),
     /// The display is off, or on again.
     Dark(bool),
+    /// The PC goes to sleep. Windows waits about 2 seconds for the answer.
+    Sleeps,
     /// The PC woke up.
     Resumed,
 }
@@ -285,6 +287,7 @@ unsafe fn report_of(
             unsafe { device(address.cast()) }
         }
         (WM_POWERBROADCAST, PBT_APMPOWERSTATUSCHANGE) => Some(Report::PowerSource),
+        (WM_POWERBROADCAST, PBT_APMSUSPEND) => Some(Report::Sleeps),
         // It comes after every sleep, also if the user is not there.
         (WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC) => Some(Report::Resumed),
         (WM_POWERBROADCAST, PBT_POWERSETTINGCHANGE) => {
@@ -363,8 +366,8 @@ mod tests {
     use super::*;
     use std::{cell::RefCell, rc::Rc};
     use windows::Win32::UI::WindowsAndMessaging::{
-        DEV_BROADCAST_VOLUME, GetClassNameW, IsWindow, IsWindowVisible, PBT_APMSUSPEND,
-        PostMessageW, SendMessageW, WTS_SESSION_LOGON,
+        DEV_BROADCAST_VOLUME, GetClassNameW, IsWindow, IsWindowVisible, PostMessageW, SendMessageW,
+        WTS_SESSION_LOGON,
     };
 
     /// Messages with nothing but numbers.
@@ -395,7 +398,7 @@ mod tests {
         let power = |event| report(WM_POWERBROADCAST, event, 0);
         assert_eq!(power(PBT_APMPOWERSTATUSCHANGE), Some(Report::PowerSource));
         assert_eq!(power(PBT_APMRESUMEAUTOMATIC), Some(Report::Resumed));
-        assert_eq!(power(PBT_APMSUSPEND), None);
+        assert_eq!(power(PBT_APMSUSPEND), Some(Report::Sleeps));
 
         for (state, dark) in [(0_u8, true), (1, false), (2, false)] {
             let mut value = [0_u32; 6];

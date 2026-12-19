@@ -871,6 +871,7 @@ fn main() -> ExitCode {
         history: Box::new(Nothing),
         speed: Speed::Normal,
         on_session_end: Box::new(|| {}),
+        on_sleep: Box::new(|| {}),
     })
     .expect("Windows can be read");
     let news = probe.subscribe(Consumer::Window);

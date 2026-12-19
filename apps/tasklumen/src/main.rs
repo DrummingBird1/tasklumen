@@ -7,6 +7,10 @@ mod app;
 #[cfg(all(windows, feature = "fault-switches"))]
 mod faults;
 #[cfg(windows)]
+mod files;
+#[cfg(windows)]
+mod history;
+#[cfg(windows)]
 mod instance;
 #[cfg(windows)]
 mod main_window;

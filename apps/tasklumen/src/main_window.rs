@@ -1,6 +1,6 @@
 use crate::{
     app::{Args, Source},
-    instance,
+    history, instance,
     marks::{self, Mark},
     startup,
 };
@@ -71,11 +71,13 @@ pub(crate) async fn open(
         Source::Demo(probe) => probe.clone(),
     };
     let (to_window, requests) = async_channel::unbounded();
+    // Only the one Tasklumen of the user writes the history (`contracts.md` C34).
+    let keeps_history = instance.is_some() && live.is_some() && history::wanted(&args);
     let pending = instance.map(|instance| instance::Pending::new(instance, to_window));
     // The start is settled once (`contracts.md` 5.3). Only then may the probe do what would have
-    // made the start slower. It writes nothing yet: there is no folder for data before the
-    // settings come. Then the launcher hears that the window is there, and other programs can
-    // reach this one.
+    // made the start slower; its own tests that write files wait for the settings. Then the
+    // launcher hears that the window is there, other programs can reach this one, and the history
+    // opens its file.
     let settle = {
         let done = Rc::new(Cell::new(false));
         let pending = Rc::new(RefCell::new(pending));
@@ -88,6 +90,9 @@ pub(crate) async fn open(
                 live.settled(StartInfo::default());
             }
             instance::settled(ready, pending.borrow_mut().take(), source.clone());
+            if keeps_history {
+                history::settled(source.clone());
+            }
         }
     };
     let texts = Arc::new(Texts::english());
@@ -104,6 +109,7 @@ pub(crate) async fn open(
             window
                 .observe_window_visibility(move |visibility, _, _| {
                     instance::set_visible(visibility.is_visible());
+                    history::set_window_open(visibility.is_visible());
                     if !visibility.is_visible() {
                         startup::settled();
                         if marks::was_reached(Mark::FirstFrame) {

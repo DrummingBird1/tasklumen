@@ -20,17 +20,26 @@ use tasklumen_core::model::{
 
 pub(crate) const CLASS: &str = "Tasklumen.Notify";
 
-/// `on_session_end` is called on this thread when the session ends.
-pub(crate) fn start(shared: &Arc<Shared>, on_session_end: Box<dyn Fn() + Send>) -> io::Result<()> {
+/// `on_session_end` is called on this thread when the session ends, and `on_sleep` when the PC goes
+/// to sleep.
+pub(crate) fn start(
+    shared: &Arc<Shared>,
+    on_session_end: Box<dyn Fn() + Send>,
+    on_sleep: Box<dyn Fn() + Send>,
+) -> io::Result<()> {
     let shared = shared.clone();
     Role::Notify.spawn(move || {
         shared.enlist(Role::Notify);
         // Without one of the two, the other one still works.
         let own = shared.clone();
-        let window =
-            HiddenWindow::open(CLASS, move |report| receive(&own, report, &on_session_end))
-                .inspect_err(|error| log::error!("Windows reports nothing: {error}"))
-                .ok();
+        let leaving = move |report| match report {
+            Report::SessionEnds => on_session_end(),
+            Report::Sleeps => on_sleep(),
+            _ => {}
+        };
+        let window = HiddenWindow::open(CLASS, move |report| receive(&own, report, &leaving))
+            .inspect_err(|error| log::error!("Windows reports nothing: {error}"))
+            .ok();
         let own = shared.clone();
         let _power_mode = PowerModeReports::register(move |mode| hand_over(&own, Ok(mode)))
             .map_err(|why| hand_over(&shared, Err(why)));
@@ -44,10 +53,12 @@ pub(crate) fn start(shared: &Arc<Shared>, on_session_end: Box<dyn Fn() + Send>) 
     })
 }
 
-fn receive(shared: &Shared, report: Report, on_session_end: &dyn Fn()) {
+/// `leaving` gets the reports that the app has to act on at once: the session ends, or the PC goes
+/// to sleep.
+fn receive(shared: &Shared, report: Report, leaving: &dyn Fn(Report)) {
     let screen = shared.screen();
     match report {
-        Report::SessionEnds => on_session_end(),
+        Report::SessionEnds | Report::Sleeps => leaving(report),
         Report::Disks => shared.report(Change::Disks),
         Report::Volumes => shared.report(Change::Volumes),
         Report::PowerSource => shared.report(Change::Power),
@@ -70,13 +81,13 @@ fn hand_over(shared: &Shared, data: Result<PowerMode, Why>) {
 mod tests {
     use super::*;
     use crate::shared::tests::shared;
-    use std::cell::Cell;
+    use std::cell::RefCell;
 
     #[test]
     fn every_report_reaches_who_needs_it() {
         let shared = shared();
-        let ended = Cell::new(0);
-        let receive = |report| receive(&shared, report, &|| ended.set(ended.get() + 1));
+        let left = RefCell::new(Vec::new());
+        let receive = |report| receive(&shared, report, &|report| left.borrow_mut().push(report));
         for (report, reader) in [
             (Report::Disks, Role::Device),
             (Report::Volumes, Role::Device),
@@ -96,8 +107,9 @@ mod tests {
             dark: false,
         };
         assert_eq!(shared.screen(), locked);
-        assert_eq!(ended.get(), 0);
+        assert!(left.borrow().is_empty());
+        receive(Report::Sleeps);
         receive(Report::SessionEnds);
-        assert_eq!(ended.get(), 1);
+        assert_eq!(*left.borrow(), [Report::Sleeps, Report::SessionEnds]);
     }
 }

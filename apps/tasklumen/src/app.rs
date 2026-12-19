@@ -1,19 +1,18 @@
 use crate::{
-    instance, main_window,
+    history, instance, main_window,
     marks::{self, Mark},
-    startup,
+    startup::{self, Ending},
 };
 use std::future::Ready;
 use std::sync::Arc;
 use std::time::Duration;
 use tasklumen_core::{
-    history::{HistorySink, UserMark},
     model::{Mono, Page, PerfView, ProbeSource as _, Speed},
-    rules::{Frame, Thresholds, Verdict},
+    rules::Thresholds,
     sim::{SimProbe, Story},
 };
 use tasklumen_ipc::ids::Nonce;
-use tasklumen_ipc::names::arg;
+use tasklumen_ipc::names::{arg, exit};
 use tasklumen_probe::{LiveProbe, ProbeOptions};
 use tasklumen_ui::gpui_kit::{self, QuitMode, WindowingRequest};
 
@@ -156,9 +155,11 @@ pub(crate) fn run() {
         // Its first snapshot is taken while the window opens (`contracts.md` 5.1, step 5).
         None => match LiveProbe::start(ProbeOptions {
             thresholds: Thresholds::default(),
-            history: Box::new(NoHistoryYet),
+            history: Box::new(history::Recorder),
             speed: Speed::default(),
-            on_session_end: Box::new(|| startup::end_process(0)),
+            on_session_end: Box::new(|| startup::end(exit::OK, Ending::Windows)),
+            // Windows waits about 2 seconds for every program.
+            on_sleep: Box::new(|| history::save(Duration::from_millis(1500))),
         }) {
             Ok(probe) => Source::Live(Arc::new(probe)),
             Err(error) => {
@@ -179,7 +180,7 @@ pub(crate) fn run() {
         gpui_kit::init(cx);
         tasklumen_ui::init(cx);
         marks::reached(Mark::Init);
-        cx.on_app_quit(|_| -> Ready<()> { startup::end_process(0) })
+        cx.on_app_quit(|_| -> Ready<()> { startup::end(exit::OK, Ending::User) })
             .detach();
         cx.spawn(async move |cx| {
             if let Err(error) = main_window::open(args, probe, instance, cx).await {
@@ -206,14 +207,6 @@ fn demo(story: Story) -> Arc<SimProbe> {
         }
     });
     probe
-}
-
-/// The history follows in its own step. Until then nothing is kept.
-struct NoHistoryYet;
-
-impl HistorySink for NoHistoryYet {
-    fn push(&mut self, _: &Frame<'_>, _: &Verdict) {}
-    fn user_marked(&mut self, _: Mono, _: UserMark) {}
 }
 
 #[cfg(test)]
