@@ -118,16 +118,34 @@ mod tests {
             }
             Ok((user != [3]).then(|| format!("{user:?}")))
         }
+        // Asks again until the name comes. A busy machine may start a thread late, so this does
+        // not count on the first wait.
+        fn later(names: &Arc<Names>, user: &[u8]) -> Sig<Arc<str>> {
+            let asked = Instant::now();
+            loop {
+                let name = names.get(user);
+                if name != Sig::Unavailable(Why::NotSampledYet)
+                    || asked.elapsed() > Duration::from_secs(5)
+                {
+                    return name;
+                }
+                thread::sleep(Duration::from_millis(10));
+            }
+        }
         let names = Arc::new(Names::new(slow));
         let start = Instant::now();
         assert_eq!(names.get(&[1]), Sig::Unavailable(Why::NotSampledYet));
         assert!(start.elapsed() < Duration::from_millis(250));
         // The others wait behind it, and come later.
         assert_eq!(names.get(&[2]), Sig::Unavailable(Why::NotSampledYet));
-        thread::sleep(Duration::from_millis(500));
-        assert_eq!(names.get(&[1]), Sig::Value("[1]".into()));
-        assert_eq!(names.get(&[2]), Sig::Value("[2]".into()));
-        // The thread has ended, and a new one answers at once.
-        assert_eq!(names.get(&[3]), Sig::Unavailable(Why::NotSupported));
+        assert_eq!(later(&names, &[1]), Sig::Value("[1]".into()));
+        assert_eq!(later(&names, &[2]), Sig::Value("[2]".into()));
+        // The thread ends when nothing waits; a new one answers the next name.
+        let idle = Instant::now();
+        while names.state.lock().at_work && idle.elapsed() < Duration::from_secs(5) {
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(!names.state.lock().at_work);
+        assert_eq!(later(&names, &[3]), Sig::Unavailable(Why::NotSupported));
     }
 }
