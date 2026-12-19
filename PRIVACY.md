@@ -3,9 +3,11 @@
 **Today:** the app sends nothing. It stores two files in `%LOCALAPPDATA%\Tasklumen`, or next to the
 program in the portable version: the history and the settings. The history holds the numbers of the PC
 and of each app, with the name of the app, and the sentences that the app showed; never file paths or
-user names. The settings hold only what you chose in Settings. In Settings you can turn the history
-off, which deletes its file, keep it for 1, 7 or 30 days, pause it, or delete the last hour, the last day
-or all of it. "Save a copy" writes the history to a file you choose, and nowhere else. Version 0.1.0-beta.1 stored nothing but what setup installs.
+user names. The settings hold only what you chose in Settings, also the names of the apps that you
+chose not to record: those apps are kept in the history only in the sum of all others. In Settings you
+can turn the history off, which deletes its file, keep it for 1, 7 or 30 days, pause it, or delete the
+last hour, the last day or all of it. "Save a copy" writes the history to a file you choose, and
+nowhere else. Version 0.1.0-beta.1 stored nothing but what setup installs.
 The settings for the update check and crash reports come in later versions.
 
 These rules apply to every release:

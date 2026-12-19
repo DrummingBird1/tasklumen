@@ -99,6 +99,8 @@ pub struct MainView {
     now_hour: crate::look_back::Asked,
     /// How the last "Save a copy" went.
     copying: crate::settings::Copying,
+    /// The choice of an app that is not to be recorded.
+    picking: crate::settings::Picking,
     save_file: fn(&std::path::Path, &[u8]) -> std::io::Result<()>,
     /// What Settings changes of the history, and what App history reads of it.
     history: Arc<dyn HistoryControl>,
@@ -218,6 +220,7 @@ impl MainView {
             users: crate::users::View::default(),
             utc_offset: started.utc_offset,
             copying: crate::settings::Copying::Idle,
+            picking: crate::settings::Picking::Closed,
             save_file: started.save_file,
             startup: crate::startup_apps::Asked::default(),
             app_history: crate::app_history::Asked::default(),

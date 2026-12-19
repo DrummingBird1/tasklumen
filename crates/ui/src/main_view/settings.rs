@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{
     copy,
-    settings::{self, Ask, Copying, Pause, Row},
+    settings::{self, Ask, Copying, Pause, Picking, Row},
     theme::{Palette, Tokens, TypeRole},
 };
 use gpui_kit::{
@@ -19,7 +19,7 @@ use gpui_kit::{
     prelude::FluentBuilder as _,
     px,
 };
-use tasklumen_core::history::Deletion;
+use tasklumen_core::history::{Deletion, NotRecorded, TimeRange};
 
 /// The width of the column.
 const COLUMN: f32 = 640.;
@@ -225,6 +225,55 @@ impl MainView {
                 vec![hour.into_any_element(), tomorrow.into_any_element()]
             }
         };
+        let add = button(
+            "settings-not-recorded-add",
+            word("settings-not-recorded-add"),
+            group.can_add && self.picking == Picking::Closed,
+            false,
+            palette,
+        );
+        let add = if group.can_add && self.picking == Picking::Closed {
+            add.on_click(cx.listener(|this, _, _, cx| this.pick_not_recorded(cx)))
+                .into_any_element()
+        } else {
+            add.into_any_element()
+        };
+        let mut below: Vec<AnyElement> = group
+            .left_out
+            .iter()
+            .enumerate()
+            .map(|(at, app)| {
+                let again = app.clone();
+                let record = button(
+                    "settings-record-again",
+                    word("settings-not-recorded-again"),
+                    true,
+                    false,
+                    palette,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.record_again(&again, cx);
+                }));
+                h_flex()
+                    .id(("settings-left-out", at))
+                    .w_full()
+                    .h(px(40.))
+                    .pl(px(16.))
+                    .gap(px(12.))
+                    .child(
+                        words(body)
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .child(app.name.clone()),
+                    )
+                    .child(record)
+                    .into_any_element()
+            })
+            .collect();
+        below.extend(self.picker(palette, cx));
         let save = button(
             "settings-copy",
             word("settings-copy-button"),
@@ -314,6 +363,19 @@ impl MainView {
                         h_flex().gap(px(8.)).children(pausing).into_any_element(),
                         palette,
                     ))
+                    .child(
+                        v_flex()
+                            .w_full()
+                            .border_t_1()
+                            .border_color(palette.rule)
+                            .child(row(&group.not_recorded, true, add, palette))
+                            .children(below)
+                            .when(
+                                group.left_out.len() + usize::from(self.picking != Picking::Closed)
+                                    > 0,
+                                |block| block.pb(px(10.)),
+                            ),
+                    )
                     .child(row(&group.copy, false, save, palette))
                     .child(row(
                         &group.delete,
@@ -344,6 +406,130 @@ impl MainView {
         self.look_back.wanted = true;
         self.now_hour.wanted = true;
         cx.notify();
+    }
+
+    /// "Add an app": the apps of the last 30 days are read on another thread, then listed.
+    pub(super) fn pick_not_recorded(&mut self, cx: &mut Context<Self>) {
+        let Some(now) = self.source.latest().map(|snapshot| snapshot.unix_s) else {
+            return;
+        };
+        if self.picking != Picking::Closed {
+            return;
+        }
+        self.picking = Picking::Reading;
+        cx.notify();
+        let history = self.history.clone();
+        let month = TimeRange {
+            start: now - 30 * 24 * 60 * 60,
+            end: now,
+        };
+        cx.spawn(async move |this, cx| {
+            let answer = cx
+                .background_spawn(async move { history.apps(month) })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                if this.picking == Picking::Reading {
+                    let left = this.history.state().not_recorded;
+                    this.picking = Picking::Open(settings::choices(&answer.apps, &left));
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// An app was chosen: the question comes first, because its past cannot be shown again.
+    pub(super) fn choose_not_recorded(
+        &mut self,
+        app: NotRecorded,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.picking = Picking::Closed;
+        self.ask_about_history(Ask::LeaveOut(app), window, cx);
+    }
+
+    /// From now on the app is recorded again. Nothing comes back from the others.
+    pub(super) fn record_again(&mut self, app: &NotRecorded, cx: &mut Context<Self>) {
+        self.history.record(&app.key, &app.name, true);
+        cx.notify();
+    }
+
+    /// The list under the row while an app is chosen: the apps by name, and "Cancel".
+    fn picker(&self, palette: &Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let tokens = Tokens::get();
+        let (body, small) = (tokens.role("body"), tokens.role("small"));
+        let word = |id: &str| self.texts.text(id, &[]).unwrap_or_else(|| id.to_owned());
+        let (head, apps) = match &self.picking {
+            Picking::Closed => return None,
+            Picking::Reading => (word("settings-not-recorded-reading"), &[][..]),
+            Picking::Open(apps) if apps.is_empty() => {
+                (word("settings-not-recorded-nothing"), &[][..])
+            }
+            Picking::Open(apps) => (word("settings-not-recorded-choose"), &apps[..]),
+        };
+        let (hover, press) = (palette.hover_raise, palette.press_raise);
+        let lines = apps.iter().enumerate().map(|(at, app)| {
+            let chosen = app.clone();
+            h_flex()
+                .id(("settings-choice", at))
+                .w_full()
+                .h(px(32.))
+                .flex_none()
+                .px(px(8.))
+                .rounded(px(4.))
+                .cursor_pointer()
+                .hover(move |style| style.bg(hover))
+                .active(move |style| style.bg(press))
+                .child(
+                    words(body)
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(app.name.clone()),
+                )
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.choose_not_recorded(chosen.clone(), window, cx);
+                }))
+        });
+        let cancel = button(
+            "settings-not-recorded-cancel",
+            word("settings-cancel"),
+            true,
+            false,
+            palette,
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.picking = Picking::Closed;
+            cx.notify();
+        }));
+        Some(
+            v_flex()
+                .w_full()
+                .p(px(4.))
+                .rounded(px(4.))
+                .border_1()
+                .border_color(palette.control_edge)
+                .bg(palette.raise)
+                .child(
+                    words(small)
+                        .px(px(8.))
+                        .py(px(6.))
+                        .text_color(palette.ink_2)
+                        .child(head),
+                )
+                .child(
+                    v_flex()
+                        .id("settings-choices")
+                        .w_full()
+                        .max_h(px(240.))
+                        .overflow_y_scroll()
+                        .children(lines),
+                )
+                .child(h_flex().w_full().justify_end().pt(px(4.)).child(cancel))
+                .into_any_element(),
+        )
     }
 
     /// "Save a copy": Windows asks where, then the copy is read and written on another thread.
@@ -437,7 +623,10 @@ impl MainView {
             match ask {
                 Ask::TurnOff => self.history.set_keep(false),
                 Ask::Delete(deletion) => self.history.delete(deletion),
+                Ask::LeaveOut(app) => self.history.record(&app.key, &app.name, false),
             }
+            self.look_back.wanted = true;
+            self.now_hour.wanted = true;
             self.app_history.wanted = true;
             self.ask_app_history(cx);
         }
@@ -452,7 +641,7 @@ impl MainView {
         palette: &Palette,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let ask = self.history_ask?;
+        let ask = self.history_ask.clone()?;
         let tokens = Tokens::get();
         let (title, body) = (tokens.role("title"), tokens.role("body"));
         let question = settings::question(ask, &self.history.state(), &self.texts);

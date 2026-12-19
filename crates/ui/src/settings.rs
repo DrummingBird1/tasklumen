@@ -1,7 +1,10 @@
 //! What the page Settings shows (`system-surfaces.md` 2.3). So far the group History; the other
 //! groups join it when what they switch exists. A change works at once; there is no "Save".
 
-use tasklumen_core::history::{Deletion, Erasing, HistoryState, KEEP_DAYS};
+use tasklumen_core::{
+    history::{AppTotal, Deletion, Erasing, HistoryState, KEEP_DAYS, NotRecorded},
+    model::AppKind,
+};
 use tasklumen_i18n::{Texts, Value};
 
 /// One row: its name, and one or two lines under it that explain it.
@@ -24,6 +27,12 @@ pub(crate) struct HistoryGroup {
     /// Paused: the row offers "Go on" instead of the two lengths of a pause.
     pub(crate) paused: bool,
     pub(crate) can_pause: bool,
+    /// "Apps that are not recorded", and what it means for them.
+    pub(crate) not_recorded: Row,
+    /// Those apps, by name, each with "Record again".
+    pub(crate) left_out: Vec<NotRecorded>,
+    /// "Add an app" works.
+    pub(crate) can_add: bool,
     /// "Save a copy", or how the last copy went.
     pub(crate) copy: Row,
     pub(crate) can_copy: bool,
@@ -34,10 +43,12 @@ pub(crate) struct HistoryGroup {
 }
 
 /// What the user clicked, which deletes something. It is asked first.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Ask {
     TurnOff,
     Delete(Deletion),
+    /// Stop recording this app; what it used goes into the sum of all others.
+    LeaveOut(NotRecorded),
 }
 
 /// How the last "Save a copy" went.
@@ -62,6 +73,37 @@ pub(crate) enum Pause {
     Hour,
     Tomorrow,
     GoOn,
+}
+
+/// What the row "Apps that are not recorded" shows under itself after "Add an app".
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Picking {
+    #[default]
+    Closed,
+    /// The apps of the history are read on another thread.
+    Reading,
+    /// The apps that can be chosen, by name.
+    Open(Vec<NotRecorded>),
+}
+
+/// The apps of the history that can still be left out, by name, each once. The sum of all others
+/// is no app.
+pub(crate) fn choices(apps: &[AppTotal], not_recorded: &[NotRecorded]) -> Vec<NotRecorded> {
+    let mut choices: Vec<NotRecorded> = apps
+        .iter()
+        .filter(|app| app.kind != AppKind::Others)
+        .filter(|app| not_recorded.iter().all(|left| left.key != app.key))
+        .map(|app| NotRecorded {
+            key: app.key.clone(),
+            name: app.name.to_string(),
+        })
+        .collect();
+    choices.sort_by(|a, b| {
+        let name = |app: &NotRecorded| app.name.to_lowercase();
+        name(a).cmp(&name(b)).then_with(|| a.key.cmp(&b.key))
+    });
+    choices.dedup_by(|a, b| a.key == b.key);
+    choices
 }
 
 /// The question before a deletion (`system-surfaces.md` 2.3.1). "Cancel" comes first, is the main
@@ -180,6 +222,23 @@ pub(crate) fn history(
         },
         paused: until.is_some(),
         can_pause: state.keep && now.is_some(),
+        not_recorded: Row {
+            name: word(texts, "settings-not-recorded"),
+            text: word(
+                texts,
+                if state.not_recorded.is_empty() {
+                    "settings-not-recorded-none"
+                } else {
+                    "settings-not-recorded-text"
+                },
+            ),
+        },
+        left_out: {
+            let mut apps = state.not_recorded.clone();
+            apps.sort_by_key(|app| app.name.to_lowercase());
+            apps
+        },
+        can_add: state.keep && now.is_some(),
         copy: Row {
             name: word(texts, "settings-copy"),
             text: copy,
@@ -219,6 +278,13 @@ pub(crate) fn question(ask: Ask, state: &HistoryState, texts: &Texts) -> Questio
             word(texts, "ask-delete-part-text"),
             word(texts, "ask-delete-button"),
         ),
+        Ask::LeaveOut(app) => (
+            texts
+                .text("ask-not-record", &[("app", Value::Text(app.name))])
+                .unwrap_or_default(),
+            word(texts, "ask-not-record-text"),
+            word(texts, "ask-not-record-button"),
+        ),
     };
     Question {
         title,
@@ -238,6 +304,59 @@ mod tests {
 
     /// 14:32 on a day, UTC.
     const NOW: i64 = 1_766_000_000 / DAY * DAY + 14 * HOUR + 32 * 60;
+
+    #[test]
+    fn an_app_is_chosen_once_by_name_and_asked_about() {
+        use tasklumen_core::model::AppKey;
+        let app = |file: &str, name: &str, kind| AppTotal {
+            key: AppKey::of_program(Some("Harbor Labs"), file),
+            name: name.into(),
+            kind,
+            publisher: None,
+            cov_s: 60,
+            cpu_ms: 1,
+            io: 0,
+            net: None,
+        };
+        let apps = [
+            app("zed.exe", "zed Notes", AppKind::App),
+            app("sync.exe", "Harbor Sync", AppKind::App),
+            app("sync.exe", "Harbor Sync", AppKind::App),
+            app("others", "31 more", AppKind::Others),
+            app("cam.exe", "Camera", AppKind::App),
+        ];
+        let left = [NotRecorded {
+            key: AppKey::of_program(Some("Harbor Labs"), "cam.exe"),
+            name: "Camera".into(),
+        }];
+        let names: Vec<String> = choices(&apps, &left)
+            .into_iter()
+            .map(|app| app.name)
+            .collect();
+        assert_eq!(names, ["Harbor Sync", "zed Notes"]);
+
+        let texts = texts();
+        let mut state = HistoryState::default();
+        let none = history(&state, Some(NOW), 0, &Copying::Idle, &texts);
+        assert_eq!(none.not_recorded.name, "Apps that are not recorded");
+        assert!(none.not_recorded.text.starts_with("None."));
+        assert!(none.can_add && none.left_out.is_empty());
+        state.not_recorded = vec![left[0].clone()];
+        let one = history(&state, Some(NOW), 0, &Copying::Idle, &texts);
+        assert!(
+            one.not_recorded
+                .text
+                .ends_with("kept only in the settings file.")
+        );
+        assert_eq!(one.left_out, left);
+        state.keep = false;
+        assert!(!history(&state, Some(NOW), 0, &Copying::Idle, &texts).can_add);
+
+        let asked = question(Ask::LeaveOut(left[0].clone()), &state, &texts);
+        assert_eq!(asked.title, "Stop recording Camera?");
+        assert_eq!(asked.go, "Stop recording");
+        assert_eq!(asked.cancel, "Cancel");
+    }
 
     #[test]
     fn the_copy_says_how_it_went() {

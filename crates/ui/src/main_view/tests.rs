@@ -450,6 +450,92 @@ fn settings_comes_last_and_deletes_history_only_after_its_question(cx: &mut Test
 }
 
 #[gpui_kit::test]
+fn an_app_that_is_not_recorded_is_chosen_asked_about_and_recorded_again(cx: &mut TestAppContext) {
+    use crate::settings::{Ask, Picking};
+    use tasklumen_core::history::HistoryControl as _;
+    cx.update(gpui_kit::init);
+    cx.update(crate::init);
+    let source = sim(Story::Calm);
+    let history = Arc::new(NoFile::with_past(MemStore::with_past(source.past())));
+    let (view, cx, _) = open_with(source.clone(), history.clone(), cx);
+    run_until(&source, 5);
+    draw(cx);
+    cx.simulate_keystrokes("ctrl-shift-tab");
+    draw(cx);
+    assert_eq!(cx.update(|_, cx| view.read(cx).page), crate::Page::Settings);
+
+    let now = source.latest().unwrap().unix_s;
+    let month = tasklumen_core::history::TimeRange {
+        start: now - 30 * 86_400,
+        end: now,
+    };
+    let picking = |cx: &mut VisualTestContext| cx.update(|_, cx| view.read(cx).picking.clone());
+    let pick = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| view.update(cx, |view, cx| view.pick_not_recorded(cx)));
+        draw(cx);
+    };
+    let choose = |cx: &mut VisualTestContext, app: tasklumen_core::history::NotRecorded| {
+        cx.update(|window, cx| {
+            view.update(cx, |view, cx| view.choose_not_recorded(app, window, cx));
+        });
+        draw(cx);
+    };
+
+    // The list has the apps of the history by name; the sum of the others is none of them.
+    pick(cx);
+    let Picking::Open(apps) = picking(cx) else {
+        panic!("the apps are listed");
+    };
+    assert!(apps.len() > 3, "{} apps", apps.len());
+    let app = apps[0].clone();
+    assert!(
+        history
+            .apps(month)
+            .apps
+            .iter()
+            .any(|one| one.key == app.key)
+    );
+
+    // "Cancel" in the question changes nothing.
+    choose(cx, app.clone());
+    assert_eq!(picking(cx), Picking::Closed);
+    assert_eq!(
+        cx.update(|_, cx| view.read(cx).history_ask.clone()),
+        Some(Ask::LeaveOut(app.clone()))
+    );
+    cx.simulate_keystrokes("enter");
+    assert!(history.state().not_recorded.is_empty());
+
+    // "Stop recording": the app is gone from the history, and listed in Settings.
+    pick(cx);
+    choose(cx, app.clone());
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| view.answer_about_history(true, window, cx));
+    });
+    draw(cx);
+    assert_eq!(history.state().not_recorded, std::slice::from_ref(&app));
+    assert!(
+        history
+            .apps(month)
+            .apps
+            .iter()
+            .all(|one| one.key != app.key)
+    );
+    pick(cx);
+    let Picking::Open(left) = picking(cx) else {
+        panic!("the apps are listed");
+    };
+    assert!(
+        left.iter().all(|one| one.key != app.key),
+        "not offered twice"
+    );
+
+    // "Record again" takes it off the list.
+    cx.update(|_, cx| view.update(cx, |view, cx| view.record_again(&app, cx)));
+    draw(cx);
+    assert!(history.state().not_recorded.is_empty());
+}
+#[gpui_kit::test]
 fn app_history_shows_the_days_of_the_range_and_nothing_once_cleared(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     cx.update(crate::init);

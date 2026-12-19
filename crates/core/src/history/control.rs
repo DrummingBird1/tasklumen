@@ -2,7 +2,11 @@
 //! the pages App history (`system-pages.md` 2.1) and Look back (`system-surfaces.md` 2.2) read of it.
 
 use super::{AppTotal, Bucket, Gap, HistoryRead, MemStore, StoredVerdict, TIERS, TimeRange};
-use std::sync::{Mutex, PoisonError};
+use crate::model::AppKey;
+use std::{
+    collections::BTreeSet,
+    sync::{Mutex, PoisonError},
+};
 
 /// What the page App history shows.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -73,6 +77,16 @@ pub struct HistoryState {
     /// Until when nothing is recorded, in seconds since 1970, UTC. A time that has passed means
     /// nothing: the history goes on by itself then.
     pub paused_until: Option<i64>,
+    /// The apps that are recorded only in the sum of all others, in the order they were chosen.
+    pub not_recorded: Vec<NotRecorded>,
+}
+
+/// An app that is recorded only in the sum of all others (`rules.md` 7.8), with the name that
+/// Settings shows. The settings are the one place that keeps this name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NotRecorded {
+    pub key: AppKey,
+    pub name: String,
 }
 
 impl Default for HistoryState {
@@ -83,6 +97,7 @@ impl Default for HistoryState {
             file_bytes: None,
             erasing: Erasing::None,
             paused_until: None,
+            not_recorded: Vec::new(),
         }
     }
 }
@@ -123,6 +138,11 @@ pub trait HistoryControl: Send + Sync {
     /// `Some`: nothing is recorded until then (`rules.md` 8), and Look back shows a gap. `None`:
     /// the history goes on now. Ignored while the history is off.
     fn pause(&self, until: Option<i64>);
+
+    /// `false`: from now on the app is recorded only in the sum of all others, and so is what it
+    /// used before (`rules.md` 7.8). Its findings go, and its name stays only in the settings.
+    /// `true`: it is recorded again from now on. What went into the others stays there.
+    fn record(&self, key: &AppKey, name: &str, record: bool);
 
     /// What every app used in the whole days that touch this time. The answer can take a moment:
     /// never ask on the thread of the window. Nothing while the history is off.
@@ -198,6 +218,21 @@ impl HistoryControl for NoFile {
         }
     }
 
+    fn record(&self, key: &AppKey, name: &str, record: bool) {
+        let mut keys = BTreeSet::new();
+        self.change(|state| {
+            state.not_recorded = not_recorded(&state.not_recorded, key, name, record);
+            keys = state
+                .not_recorded
+                .iter()
+                .map(|app| app.key.clone())
+                .collect();
+        });
+        if let Some(store) = &self.past {
+            store.leave_out(keys);
+        }
+    }
+
     fn keep_for(&self, days: u32) {
         if KEEP_DAYS.contains(&days) {
             self.change(|state| state.keep_days = days);
@@ -247,6 +282,27 @@ impl HistoryControl for NoFile {
             _ => LookBack::default(),
         }
     }
+}
+
+/// The list after the user chose to record an app or not. An app is in it at most once.
+pub fn not_recorded(
+    before: &[NotRecorded],
+    key: &AppKey,
+    name: &str,
+    record: bool,
+) -> Vec<NotRecorded> {
+    let mut list: Vec<NotRecorded> = before
+        .iter()
+        .filter(|app| app.key != *key)
+        .cloned()
+        .collect();
+    if !record {
+        list.push(NotRecorded {
+            key: key.clone(),
+            name: name.to_owned(),
+        });
+    }
+    list
 }
 
 #[cfg(test)]
@@ -311,6 +367,58 @@ mod tests {
         assert!(
             control.apps(week).apps.is_empty(),
             "turning off forgot the past"
+        );
+    }
+
+    #[test]
+    fn an_app_that_is_not_recorded_is_only_in_the_others_also_before() {
+        let start = 1_766_000_000;
+        let probe = crate::sim::SimProbe::new(crate::sim::Story::Calm, 7, start);
+        let control = NoFile::with_past(MemStore::with_past(probe.past()));
+        let month = TimeRange {
+            start: start - 30 * DAY,
+            end: start,
+        };
+        let before = control.apps(month).apps;
+        let app = before
+            .iter()
+            .find(|app| app.kind != super::super::AppKind::Others)
+            .expect("an app")
+            .clone();
+        let others = |apps: &[AppTotal]| {
+            apps.iter()
+                .filter(|app| app.kind == super::super::AppKind::Others)
+                .map(|app| app.cpu_ms)
+                .sum::<u64>()
+        };
+
+        control.record(&app.key, &app.name, false);
+        control.record(&app.key, &app.name, false);
+        let state = control.state();
+        assert_eq!(state.not_recorded.len(), 1, "once");
+        assert_eq!(state.not_recorded[0].name, *app.name);
+        let after = control.apps(month).apps;
+        assert!(after.iter().all(|other| other.key != app.key));
+        assert!(
+            others(&after) >= others(&before) + app.cpu_ms * 9 / 10,
+            "its time is in the others"
+        );
+        let found = control.look_back(month).verdicts;
+        assert!(
+            found
+                .iter()
+                .all(|verdict| verdict.app.as_ref().is_none_or(|(key, _)| *key != app.key))
+        );
+
+        control.record(&app.key, &app.name, true);
+        assert!(control.state().not_recorded.is_empty());
+        assert!(
+            control
+                .apps(month)
+                .apps
+                .iter()
+                .all(|other| other.key != app.key),
+            "what went into the others stays there"
         );
     }
 
