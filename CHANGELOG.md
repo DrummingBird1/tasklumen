@@ -38,6 +38,18 @@ Nothing has been released yet.
   and the sentence about it, the last minute as a chart with the line from which a rule counts,
   its facts with the reason for each one that cannot be read, the busiest apps, the cores, and the
   memory map. Only the last minute for now: the longer times come with the history.
+- The page Services: every service of Windows by name, with what it does, its state, how it starts
+  and its PID, and a title about the selected one. Start, Stop and Restart are shown but off until
+  the Tasklumen service is connected.
+- The page Details: one row for each process with its PID, status, user, processor, memory and
+  processor time, sorted by a click on a head, with the totals above. The search field filters it
+  by name, description or PID, and End task asks first, as on Processes.
+- The page Users: one row for each person who is signed in, and one for Windows and services, with
+  processor, memory on a ruler, disk and network; together they add up to the PC. An opened person
+  shows their apps, largest first. Disconnect and Sign out are shown but off for now.
+- The page Startup apps: the apps that start with Windows, then those that do not, each with how
+  much it slows the start, its publisher and whether it starts. The list is read again each time
+  the page opens. The switches are shown but off for now.
 - Setup and the portable ZIP for x64 and ARM64, each with the licenses of Tasklumen and of the
   libraries inside it. Setup installs for everybody on the PC; an install for one user only comes
   when the app can remove that copy again.

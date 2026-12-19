@@ -228,6 +228,119 @@ fact-ipv6 = IPv6 address
 fact-graphics-memory = Graphics memory
 fact-fan = Fan
 fact-power = Power
+
+services-title = { $running } of { $count } services are running.
+services-is-running = { $name } is running.
+services-is-stopped = { $name } is stopped.
+services-is-starting = { $name } is starting.
+services-is-stopping = { $name } is stopping.
+services-is-paused = { $name } is paused.
+services-count = { $count ->
+    [one] { $count } service
+   *[other] { $count } services
+}
+services-name = Name
+services-what = What it does
+services-state = State
+services-starts = Starts
+services-pid = PID
+services-start = Start
+services-stop = Stop
+services-restart = Restart
+services-need = Starting and stopping a service needs the Tasklumen service, which this version does not connect yet.
+services-reading = Reading the services…
+services-failed = The services could not be read.
+services-unchanged = Nothing on this PC was changed.
+services-no-pid = There is no PID. This service is not running.
+services-no-description = There is no description. The maker of this service did not write one.
+service-running = Running
+service-stopped = Stopped
+service-starting = Starting…
+service-stopping = Stopping…
+service-paused = Paused
+service-pausing = Pausing…
+service-resuming = Resuming…
+service-start-automatic = Automatic
+service-start-delayed = Automatic, delayed
+service-start-manual = When needed
+service-start-disabled = Turned off
+startup-title = { $count ->
+    [0] No app starts with Windows.
+    [one] One app starts with Windows.
+   *[other] { $count } apps start with Windows.
+}
+startup-count = { $count ->
+    [one] { $count } entry
+   *[other] { $count } entries
+}
+startup-reading = Reading the apps that start with Windows…
+startup-failed = The apps that start with Windows cannot be read.
+startup-nothing = No app starts with Windows.
+startup-on = Start with Windows
+startup-off = Do not start
+startup-name = Name
+startup-impact = Slows the start
+startup-publisher = Publisher
+startup-starts = Starts
+startup-high = High
+startup-medium = Medium
+startup-low = Low
+startup-is-on = On
+startup-is-off = Off
+startup-task = Scheduled task
+startup-package = App from the Store
+startup-later = Switching an app on or off comes with a later version.
+startup-admin = Only an administrator can switch this one.
+startup-no-impact = How much it slows the start is not known.
+startup-no-publisher = The publisher is not known.
+users-title-you = { $name } is using { $size } of memory in { $count ->
+    [one] one process
+   *[other] { $count } processes
+}.
+users-title-away = { $name } is signed in but away, and uses { $size } of memory.
+users-title-other = { $name } is signed in too, and uses { $size } of memory.
+users-title-windows = Windows and services use { $size } of memory in { $count ->
+    [one] one process
+   *[other] { $count } processes
+}.
+users-title-alone = Only you are signed in to this PC.
+users-session = Session { $id }
+users-you = You
+users-disconnected = Disconnected
+users-windows = Windows and services
+users-more = { $count ->
+    [one] one more process
+   *[other] { $count } more processes
+}
+users-name = Name
+users-signed-in = Signed in
+users-cpu = Processor
+users-memory = Memory
+users-disk = Disk
+users-network = Network
+users-disconnect = Disconnect
+users-sign-out = Sign out
+users-later = Disconnecting and signing out come with a later version.
+users-no-signin = The sign-in time cannot be read.
+users-no-cpu = The processor use cannot be read.
+users-no-disk = The disk use cannot be read.
+users-no-net = The network use cannot be read.
+details-title = { $name }, PID { $pid }, is using { $size } of memory.
+details-title-all = { $count } processes are using { $size } of memory.
+details-none = No process matches “{ $filter }”.
+details-name = Name
+details-pid = PID
+details-status = Status
+details-user = User
+details-cpu = Processor
+details-memory = Memory, MB
+details-cpu-time = Processor time
+details-running = Running
+details-suspended = Suspended
+details-not-responding = Not responding
+details-efficiency = Efficiency mode
+details-no-user = The user cannot be read.
+details-no-cpu = The processor use cannot be read.
 value-of = { $value } of { $total }
 value-per-second = { $count } per second
 value-active = { $pct } busy

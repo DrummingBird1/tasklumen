@@ -20,6 +20,24 @@ use tasklumen_ui::{
     },
 };
 
+/// Seconds from UTC to the time of this PC now, summer time included. Asked only when a page shows
+/// a time of day, never before the first frame.
+fn utc_offset() -> i64 {
+    use windows::Win32::System::Time::{GetTimeZoneInformation, TIME_ZONE_INFORMATION};
+    let mut zone = TIME_ZONE_INFORMATION::default();
+    // SAFETY: the pointer is valid for the duration of the call.
+    let kind = unsafe { GetTimeZoneInformation(&mut zone) };
+    // UTC = local time + bias, in minutes.
+    let bias = zone.Bias
+        + match kind {
+            // TIME_ZONE_ID_STANDARD and TIME_ZONE_ID_DAYLIGHT, which the crate does not name.
+            1 => zone.StandardBias,
+            2 => zone.DaylightBias,
+            _ => 0,
+        };
+    -i64::from(bias) * 60
+}
+
 /// Connects to the graphics system if that was not done yet, and opens the main window.
 pub(crate) async fn open(args: Args, probe: Source, cx: &mut AsyncApp) -> anyhow::Result<()> {
     #[cfg(feature = "fault-switches")]
@@ -73,6 +91,7 @@ pub(crate) async fn open(args: Args, probe: Source, cx: &mut AsyncApp) -> anyhow
                     startup::settled();
                 }),
                 page: first_page,
+                utc_offset,
                 settled: Box::new(move |_| {
                     marks::reached(Mark::GateFrame);
                     settle();
