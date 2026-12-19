@@ -20,6 +20,9 @@ use tasklumen_core::{
 };
 use tasklumen_history::{PcFacts, SqliteStore};
 use tasklumen_ipc::win::{install, registry::Hive};
+use windows::Win32::System::Threading::{
+    GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL,
+};
 
 /// In the folder of the files of the user.
 const FILE: &str = "history.db";
@@ -76,6 +79,15 @@ pub(crate) fn settled(source: Arc<dyn ProbeSource>) {
             return;
         }
         store.set_window_open(WINDOW_OPEN.load(Ordering::Relaxed));
+        // Behind the programs of the user (`contracts.md` 8.2): nobody waits for this thread.
+        store.on_its_thread(|| {
+            // SAFETY: the handle always means the calling thread.
+            let set =
+                unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL) };
+            if let Err(error) = set {
+                eprintln!("The history writes at normal priority: {error}");
+            }
+        });
         let Some(folder) = files::folder() else {
             eprintln!("The history is only in memory: Windows did not say where data lie.");
             return;
