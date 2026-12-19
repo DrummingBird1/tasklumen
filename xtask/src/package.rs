@@ -1,16 +1,21 @@
 //! Builds the programs for one kind of PC and packs them.
 //!
-//! What is made, in a new folder (`target/package/<arch>` unless another is named):
+//! What is made, in a new folder (`package/<arch>` in the folder of cargo's results, `target` or
+//! `CARGO_TARGET_DIR`, unless another is named):
 //!
 //! | File | What it is |
 //! |---|---|
 //! | `installed\`, `portable\` | the files of each kind of copy; only the second has `tasklumen.portable` |
+//! | | both have the licenses: `license-mit.txt`, `license-apache.txt` and, unless quick, `third-party-licenses.html` |
 //! | `<arch>-installed.bin`, `<arch>-portable.bin` | the same, packed, for `tasklumen-release draft` |
 //! | `tasklumen-setup-<arch>.exe` | setup, with the payload of an installed copy inside |
 //! | `tasklumen-portable-<arch>.zip` | the portable copy: no outer folder and no scripts |
 //!
 //! The names carry no version, so that a link to the newest release stays the same. Whatever is in
 //! `TASKLUMEN_EPOCH`, `TASKLUMEN_SEQ` and `TASKLUMEN_TEST_KEYS` goes into every program.
+//!
+//! The notices of the crates inside the programs are written by cargo-about, which a package that
+//! is not quick needs (`cargo install cargo-about --locked`).
 
 use anyhow::{Context, Result, bail, ensure};
 use clap::{Arg, ArgAction, ArgMatches, Command as Cli, value_parser};
@@ -46,7 +51,7 @@ pub(crate) fn command() -> Cli {
             Arg::new("out")
                 .long("out")
                 .value_parser(value_parser!(PathBuf))
-                .help("A folder that does not exist yet. Without it: target/package/<arch>"),
+                .help("A folder that does not exist yet. Without it: package/<arch> in target or CARGO_TARGET_DIR"),
         )
 }
 
@@ -107,13 +112,21 @@ const PRIVILEGED: [&str; 4] = [
 ];
 /// What setup's build script reads.
 const PAYLOAD: &str = "TASKLUMEN_PAYLOAD";
+/// Our licenses, from the root of the workspace, and their names in a package. Names in a package
+/// are lowercase.
+const LICENSES: [(&str, &str); 2] = [
+    ("LICENSE-MIT", "license-mit.txt"),
+    ("LICENSE-APACHE", "license-apache.txt"),
+];
+/// The licenses of the crates inside the programs.
+const NOTICES: &str = "third-party-licenses.html";
 
 pub(crate) fn run(options: &Options) -> Result<()> {
     let arch = options.arch.map_or_else(Arch::this, Ok)?;
     let root = workspace()?;
     let out = match &options.out {
         Some(out) => std::path::absolute(out)?,
-        None => root.join("target").join("package").join(arch.name()),
+        None => results_folder(&root)?.join("package").join(arch.name()),
     };
     ensure!(
         !out.exists(),
@@ -124,7 +137,8 @@ pub(crate) fn run(options: &Options) -> Result<()> {
         true => ("quick", "quick"),
         false => ("release", "release-privileged"),
     };
-    let built = |profile: &str| root.join("target").join(arch.triple()).join(profile);
+    let results = results_folder(&root)?;
+    let built = |profile: &str| results.join(arch.triple()).join(profile);
 
     build(&root, arch, normal, &NORMAL, None)?;
     build(&root, arch, privileged, &PRIVILEGED, None)?;
@@ -141,6 +155,15 @@ pub(crate) fn run(options: &Options) -> Result<()> {
     }
     for name in [file::APP, file::CLI] {
         fs::copy(installed.join(name), portable.join(name))?;
+    }
+    for folder in [&installed, &portable] {
+        for (from, name) in LICENSES {
+            fs::copy(root.join(from), folder.join(name)).with_context(|| format!("copy {from}"))?;
+        }
+    }
+    if !options.quick {
+        notices(&root, &installed.join(NOTICES))?;
+        fs::copy(installed.join(NOTICES), portable.join(NOTICES))?;
     }
     let installed_payload = out.join(format!("{}-installed.bin", arch.name()));
     write_payload(&installed, &installed_payload)?;
@@ -179,6 +202,15 @@ fn workspace() -> Result<PathBuf> {
         .context("xtask lies in the workspace")
 }
 
+/// Where cargo puts what it builds: `CARGO_TARGET_DIR`, relative to the folder of the workspace, or
+/// `target` in it.
+fn results_folder(root: &Path) -> Result<PathBuf> {
+    Ok(match std::env::var_os("CARGO_TARGET_DIR") {
+        Some(folder) if !folder.is_empty() => std::path::absolute(root.join(folder))?,
+        _ => root.join("target"),
+    })
+}
+
 fn build(
     root: &Path,
     arch: Arch,
@@ -205,6 +237,26 @@ fn build(
     };
     let status = command.status().context("start cargo")?;
     ensure!(status.success(), "cargo build {programs:?}: {status}");
+    Ok(())
+}
+
+/// Writes the licenses of the crates inside the programs, with `tools/release/about.toml`.
+fn notices(root: &Path, to: &Path) -> Result<()> {
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let release = Path::new("tools").join("release");
+    let status = Command::new(cargo)
+        .current_dir(root)
+        .args(["about", "generate", "--fail", "--locked", "--config"])
+        .arg(release.join("about.toml"))
+        .arg(release.join("about.hbs"))
+        .arg("--output-file")
+        .arg(to)
+        .status()
+        .context("start cargo about")?;
+    ensure!(
+        status.success(),
+        "cargo about: {status}. Without --quick it is needed: cargo install cargo-about --locked"
+    );
     Ok(())
 }
 

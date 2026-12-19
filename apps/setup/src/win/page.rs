@@ -16,6 +16,10 @@ use tasklumen_ipc::win::shell::{self, Speed, start_as_user};
 const PRIVACY_POLICY: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/blob/main/PRIVACY.md");
 
 const FOR_ALL: usize = 0;
+/// A copy for one user cannot remove itself yet: its entry in the settings of Windows starts
+/// `tasklumen.exe --uninstall`, which the app does not have. Until it does the page offers only the
+/// copy for everybody. `--user` on the command line still makes the other one.
+const OFFERS_COPY_FOR_ME: bool = false;
 
 pub enum Decision {
     /// The user has closed the window.
@@ -75,7 +79,7 @@ pub fn decide(
     } else {
         format!("{first}\n{}", texts.administrator)
     }];
-    if installed.is_none() {
+    if installed.is_none() && OFFERS_COPY_FOR_ME {
         buttons.push(format!("{}\n{}", texts.for_me, texts.for_me_note));
     }
     let page = Page {

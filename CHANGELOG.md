@@ -50,3 +50,6 @@ Nothing has been released yet.
 - The page Startup apps: the apps that start with Windows, then those that do not, each with how
   much it slows the start, its publisher and whether it starts. The list is read again each time
   the page opens. The switches are shown but off for now.
+- Setup and the portable ZIP for x64 and ARM64, each with the licenses of Tasklumen and of the
+  libraries inside it. Setup installs for everybody on the PC; an install for one user only comes
+  when the app can remove that copy again.

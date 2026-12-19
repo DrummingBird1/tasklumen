@@ -1,0 +1,159 @@
+name: Release
+
+# On a pushed tag `v<version>`: makes setup and the portable ZIP for x64 and ARM64, installs and
+# uninstalls each setup once more, and publishes them as a GitHub release with their checksums and
+# build provenance. A version with a suffix, such as 0.1.0-beta.1, becomes a pre-release.
+#
+# On pull requests that change how a release is made, and on demand, it makes and checks the same
+# packages and keeps them as artifacts of the run, without a release.
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/scripts/release-notes.sh
+      - tools/release/about.*
+      - tools/release/download.md
+      - xtask/**
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tag, Cargo.toml and CHANGELOG.md agree
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(sed -n '/^\[workspace\.package\]/,/^\[/ s/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          if [ -z "$version" ]; then
+            echo "::error::Cargo.toml has no version in [workspace.package]."
+            exit 1
+          fi
+          release=false
+          if [ "$EVENT" = push ]; then
+            if [ "$TAG" != "v$version" ]; then
+              echo "::error::The tag $TAG is not v$version, the version in Cargo.toml."
+              exit 1
+            fi
+            .github/scripts/release-notes.sh "$version" > /dev/null
+            release=true
+          fi
+          echo "Version $version. A release: $release"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+
+  package:
+    name: Package (${{ matrix.arch }})
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, os: windows-2025, about: x86_64-pc-windows-msvc, about-sha256: 9e2942533ef1c592c4a70bdb384cae1550a3f5fc9ae40379b6662e3d2f16fe02 }
+          - { arch: arm64, os: windows-11-arm, about: aarch64-pc-windows-msvc, about-sha256: f05a79c38eeffa45098091f6325682ef0801a1078b4e706e024585fa2bfb641b }
+    runs-on: ${{ matrix.os }}
+    # A release is built from nothing, without a cache.
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - name: Install cargo-about
+        shell: pwsh
+        env:
+          VERSION: 0.9.3
+          TARGET: ${{ matrix.about }}
+          SHA256: ${{ matrix.about-sha256 }}
+        run: |
+          $name = "cargo-about-$env:VERSION-$env:TARGET"
+          $archive = Join-Path $env:RUNNER_TEMP "$name.tar.gz"
+          Invoke-WebRequest "https://github.com/EmbarkStudios/cargo-about/releases/download/$env:VERSION/$name.tar.gz" -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $env:SHA256) { throw "cargo-about: wrong SHA-256" }
+          tar -xzf $archive -C $env:RUNNER_TEMP
+          Add-Content $env:GITHUB_PATH (Join-Path $env:RUNNER_TEMP $name)
+      - name: Make setup and the portable ZIP
+        run: cargo xtask package --arch "$env:ARCH"
+      - name: Install, check and uninstall
+        shell: pwsh
+        run: .github/scripts/lifecycle.ps1 -Setup "target/package/$env:ARCH/tasklumen-setup-$env:ARCH.exe"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-${{ matrix.arch }}
+          path: |
+            target/package/${{ matrix.arch }}/tasklumen-setup-${{ matrix.arch }}.exe
+            target/package/${{ matrix.arch }}/tasklumen-portable-${{ matrix.arch }}.zip
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: needs.version.outputs.release == 'true'
+    needs: [version, package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-*
+          path: release
+          merge-multiple: true
+      - name: Checksums
+        working-directory: release
+        run: |
+          sha256sum -- * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release/tasklumen-*
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          {
+            .github/scripts/release-notes.sh "$VERSION"
+            echo
+            cat tools/release/download.md
+          } > "$RUNNER_TEMP/notes.md"
+          prerelease=()
+          case "$VERSION" in *-*) prerelease=(--prerelease) ;; esac
+          gh release create "v$VERSION" release/* --verify-tag --title "Tasklumen $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" "${prerelease[@]}"

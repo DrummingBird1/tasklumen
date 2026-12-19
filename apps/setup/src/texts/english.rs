@@ -13,8 +13,8 @@ pub(super) const TEXTS: Texts = Texts {
     about_service: "For everybody, setup puts Tasklumen into the folder for programs and adds a \
                     service. It runs only while Tasklumen needs it, and reads what Windows shows \
                     to nobody else.",
-    about_replacement: "Windows Task Manager stays as it is. In the settings of Tasklumen you can \
-                        choose later which of the two opens with Ctrl+Shift+Esc.",
+    about_replacement: "Windows Task Manager stays as it is. A later version of Tasklumen lets you \
+                        choose which of the two opens with Ctrl+Shift+Esc.",
     about_update: "Setup closes Tasklumen while it exchanges the files. If the new version does \
                    not work on this PC, the old one comes back.",
     about_mend: "Setup compares every file of this version with its own copy, and replaces what \
