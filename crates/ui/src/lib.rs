@@ -11,6 +11,7 @@ pub use gpui_kit;
 mod app_history;
 mod assets;
 mod details;
+mod look_back;
 mod main_view;
 mod now;
 mod performance;
@@ -59,6 +60,8 @@ gpui_kit::actions!(
         Confirm,
         /// Shift+F10: the menu of the selected row.
         ShowMenu,
+        /// Alt+Left: from Look back to Now.
+        Back,
     ]
 );
 
@@ -71,6 +74,7 @@ pub fn init(cx: &mut gpui_kit::App) {
         KeyBinding::new("ctrl-tab", NextPage, Some(KEYS)),
         KeyBinding::new("ctrl-shift-tab", PreviousPage, Some(KEYS)),
         KeyBinding::new("escape", Cancel, Some(KEYS)),
+        KeyBinding::new("alt-left", Back, Some(KEYS)),
         KeyBinding::new("up", Up, Some(TABLE)),
         KeyBinding::new("down", Down, Some(TABLE)),
         KeyBinding::new("home", First, Some(TABLE)),

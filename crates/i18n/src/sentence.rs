@@ -31,6 +31,8 @@ pub struct Span {
     pub res: bool,
     /// The name of an app: weight 600, and it can be clicked.
     pub app: bool,
+    /// A number that a title stresses: weight 600, nothing else.
+    pub strong: bool,
 }
 
 impl Sentence {
@@ -47,6 +49,8 @@ impl Sentence {
                 ("<res>", Tag::Res(true)),
                 ("</res>", Tag::Res(false)),
                 ("<br/>", Tag::Break),
+                ("<b>", Tag::Strong(true)),
+                ("</b>", Tag::Strong(false)),
             ];
             if let Some((tag, what)) = tags.iter().find(|(tag, _)| rest.starts_with(tag)) {
                 rest = &rest[tag.len()..];
@@ -54,6 +58,7 @@ impl Sentence {
                     Tag::Lit(on) => marks.lit = *on,
                     Tag::Res(on) => marks.res = *on,
                     Tag::Break => sentence.paragraphs.push(Vec::new()),
+                    Tag::Strong(on) => marks.strong = *on,
                 }
                 continue;
             }
@@ -75,7 +80,10 @@ impl Sentence {
         };
         match spans.last_mut() {
             Some(last)
-                if last.lit == marks.lit && last.res == marks.res && last.app == marks.app =>
+                if last.lit == marks.lit
+                    && last.res == marks.res
+                    && last.app == marks.app
+                    && last.strong == marks.strong =>
             {
                 last.text.push(letter);
             }
@@ -111,4 +119,5 @@ enum Tag {
     Lit(bool),
     Res(bool),
     Break,
+    Strong(bool),
 }

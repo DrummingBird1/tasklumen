@@ -16,6 +16,15 @@ All notable changes are listed here. The format follows
   where the Tasklumen service measured it. The apps after the twentieth add up in one row, and
   the page says since when anything was recorded. "Clear history" asks first. Days begin at
   midnight UTC, as the history keeps them. `--page history` opens it.
+- Look back, a page behind Now: how often something slowed the PC down in the last hour, 24 hours,
+  7 days or 30 days, and how close each part of that time came to slow, as columns below and above a
+  line. Times without data stay empty and say why: the PC was off or asleep, the history was paused,
+  or Tasklumen was not running. The list names each finding with its app and length, newest first,
+  and longer gaps as quiet rows. A finding shows what Tasklumen said then, when and how long, and a
+  link to its app if it still runs. Left and Right go from one finding to the next. Esc, Alt+Left
+  and the back button of the mouse return to Now. `--page look-back` opens it.
+- On a calm PC, Now shows the last hour minute by minute, with its last finding as a link. A click
+  on the picture opens Look back over the hour.
 - Settings, at the bottom of the list of pages, with the group History: keep a history or not,
   keep it for 1, 7 or 30 days, and delete the last hour, the last day or all of it. Every deletion
   asks first, with "Cancel" as the main button, and turning the history off deletes its file. A

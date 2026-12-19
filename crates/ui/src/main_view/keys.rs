@@ -170,7 +170,8 @@ impl MainView {
         }
     }
 
-    /// Esc closes the menu or the question, then clears the filter. It never closes the window.
+    /// Esc closes the menu or the question, then clears the filter, then goes back from Look back. It
+    /// never closes the window.
     pub(super) fn cancel(&mut self, _: &Cancel, window: &mut Window, cx: &mut Context<Self>) {
         if self.close_menu(window, cx) {
         } else if self.history_ask.is_some() {
@@ -181,6 +182,8 @@ impl MainView {
         } else if !self.table.filter.is_empty() {
             self.search
                 .update(cx, |search, cx| search.clean(window, cx));
+        } else {
+            self.leave_look_back(window, cx);
         }
     }
 

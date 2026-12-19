@@ -18,8 +18,8 @@ use std::{
 };
 use tasklumen_core::{
     history::{
-        AppHistory, Deletion, Erasing, HistoryControl, HistoryRead as _, HistorySink, HistoryState,
-        KEEP_DAYS, TimeRange, UserMark,
+        AppHistory, Deletion, Erasing, Gap, GapKind, HistoryControl, HistoryRead as _, HistorySink,
+        HistoryState, KEEP_DAYS, LookBack, TimeRange, UserMark,
     },
     model::{Mono, ProbeSource, Snapshot, Statics},
     rules::{Frame, Verdict},
@@ -237,6 +237,23 @@ impl HistoryControl for Control {
                 since: store.recorded_since(),
             },
             _ => AppHistory::default(),
+        }
+    }
+
+    /// The same.
+    fn look_back(&self, range: TimeRange) -> LookBack {
+        match STORE.get() {
+            Some(store) if settings::current().history.keep => {
+                let gaps = store.gaps(range).into_iter();
+                let gaps = gaps.filter_map(|(range, why)| {
+                    Some(Gap {
+                        range,
+                        why: GapKind::from_name(why)?,
+                    })
+                });
+                LookBack::read(store, range, gaps.collect())
+            }
+            _ => LookBack::default(),
         }
     }
 }

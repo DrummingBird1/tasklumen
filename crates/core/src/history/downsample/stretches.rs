@@ -73,6 +73,17 @@ impl GapKind {
             Self::ClockSet => "clock-set",
         }
     }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        let all = [
+            Self::PcOff,
+            Self::Asleep,
+            Self::NotRunning,
+            Self::Paused,
+            Self::ClockSet,
+        ];
+        all.into_iter().find(|kind| kind.name() == name)
+    }
 }
 
 /// The times in which the program ran. It goes on while the PC sleeps and while the history is

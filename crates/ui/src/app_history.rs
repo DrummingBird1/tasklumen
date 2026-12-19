@@ -102,7 +102,7 @@ pub(crate) fn hours(cpu_ms: u64) -> String {
 }
 
 /// The day of the month and the month, 1 to 12, of a time of this PC.
-fn day_and_month(unix_s: i64, utc_offset_s: i64) -> (i64, i64) {
+pub(crate) fn day_and_month(unix_s: i64, utc_offset_s: i64) -> (i64, i64) {
     // The calendar of Howard Hinnant: days since 1970 to a date.
     let days = (unix_s + utc_offset_s).div_euclid(DAY) + 719_468;
     let era = days.div_euclid(146_097);

@@ -30,9 +30,11 @@ pub(super) const PAGES: [(Page, &str); 8] = [
 ];
 
 /// Whether two pages are the same entry of the list: Performance is one, whatever device it shows.
+/// Look back stands behind Now, which stays selected.
 pub(super) fn same(a: Page, b: Page) -> bool {
     match (a, b) {
         (Page::Performance(_), Page::Performance(_)) => true,
+        (Page::LookBack, Page::Now) | (Page::Now, Page::LookBack) => true,
         _ => a == b,
     }
 }
@@ -67,6 +69,9 @@ impl MainView {
         if page == Page::AppHistory && self.page != Page::AppHistory {
             self.app_history.wanted = true;
         }
+        if page == Page::LookBack && self.page != Page::LookBack {
+            self.look_back.wanted = true;
+        }
         self.page = page;
         if let Page::Performance(view) = page {
             self.last_perf = view;
@@ -86,11 +91,18 @@ impl MainView {
     pub(super) fn open_page(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         self.show(page);
         self.ask_app_history(cx);
+        self.ask_look(super::look_back::Look::Back, cx);
+        self.ask_look(super::look_back::Look::Hour, cx);
         let _ = self.close_menu(window, cx);
         window.focus(
             if matches!(
                 page,
-                Page::Processes | Page::Startup | Page::Users | Page::Details | Page::Services
+                Page::Processes
+                    | Page::Startup
+                    | Page::Users
+                    | Page::Details
+                    | Page::Services
+                    | Page::LookBack
             ) {
                 &self.table_focus
             } else {

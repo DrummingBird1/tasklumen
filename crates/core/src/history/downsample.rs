@@ -19,7 +19,8 @@ pub(super) mod testing;
 mod tests;
 
 pub(super) use part::Part;
-pub(super) use stretches::{Began, Gap, Stretch};
+pub(super) use stretches::{Began, Stretch};
+pub use stretches::{Gap, GapKind};
 
 use super::{AppTotal, Resource, StoredVerdict, TIERS, TimeRange, UserMark};
 use crate::{

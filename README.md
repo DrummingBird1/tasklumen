@@ -19,6 +19,8 @@ for it, and what you can do. The numbers are one click away.
   down because of heat, an update in the background. When there is no clear cause, it says so.
 - **The pages of Task Manager:** processes, performance, app history, startup apps, users, details
   and services. The history of 30 days stays on your PC, and Settings turns it off or deletes it.
+- **Looks back.** What made the PC slow ten minutes ago, or last Tuesday? Look back shows each time
+  something slowed it down, with what Tasklumen said then.
 - **Asks before it ends anything.** "Ask to close" comes first; "End task" says what will be lost.
 
 Tasklumen suggests and you decide: it never ends or changes anything on its own. A value it cannot read
@@ -26,7 +28,6 @@ is shown as missing, never as zero. It installs no driver.
 
 ## What comes next
 
-- **Look back.** What made the PC slow ten minutes ago? History stays on your PC.
 - **Find the culprit** that holds a file, a folder or a network port.
 - **Work outside the window:** a tray icon with a quick view, a small floating widget, and a command
   line tool, `tl`, with JSON output.
