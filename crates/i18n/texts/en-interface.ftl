@@ -359,6 +359,14 @@ settings-days = { $days ->
     [one] { $days } day
    *[other] { $days } days
 }
+settings-pause = Pause the history
+settings-pause-text = Nothing is recorded until then. Look back shows a gap.
+settings-pause-hour = 1 hour
+settings-pause-tomorrow = Until tomorrow
+# { $time } is a time of day, such as 15:32.
+settings-paused = The history is paused until { $time }
+settings-paused-tomorrow = The history is paused until tomorrow
+settings-go-on = Go on
 settings-delete = Delete history
 settings-delete-text = Deleted history cannot be brought back.
 settings-delete-off = There is no history while it is off.

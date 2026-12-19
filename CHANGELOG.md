@@ -30,6 +30,9 @@ All notable changes are listed here. The format follows
   asks first, with "Cancel" as the main button, and turning the history off deletes its file. A
   change works at once and is kept in `settings.json` beside the history. Ctrl+Tab reaches
   Settings as the last page.
+- Settings can pause the history for an hour or until tomorrow. Nothing is recorded meanwhile,
+  Look back shows the gap as "The history was paused", and the row says until when, with "Go on".
+  The pause lasts when Tasklumen starts again, and ends by itself.
 
 ### Changed
 

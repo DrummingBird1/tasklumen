@@ -19,6 +19,11 @@ pub(crate) struct HistoryGroup {
     pub(crate) keep_for: Row,
     /// The lengths, with their words, and whether each one is chosen.
     pub(crate) lengths: Vec<(u32, String, bool)>,
+    /// "Pause the history", or until when it is paused.
+    pub(crate) pause: Row,
+    /// Paused: the row offers "Go on" instead of the two lengths of a pause.
+    pub(crate) paused: bool,
+    pub(crate) can_pause: bool,
     pub(crate) delete: Row,
     /// The buttons of "Keep for" and of "Delete history" work.
     pub(crate) can_change: bool,
@@ -30,6 +35,14 @@ pub(crate) struct HistoryGroup {
 pub(crate) enum Ask {
     TurnOff,
     Delete(Deletion),
+}
+
+/// What the row "Pause the history" offers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Pause {
+    Hour,
+    Tomorrow,
+    GoOn,
 }
 
 /// The question before a deletion (`system-surfaces.md` 2.3.1). "Cancel" comes first, is the main
@@ -52,7 +65,26 @@ fn days(texts: &Texts, id: &str, days: u32) -> String {
         .unwrap_or_else(|| id.to_owned())
 }
 
-pub(crate) fn history(state: &HistoryState, texts: &Texts) -> HistoryGroup {
+const HOUR: i64 = 60 * 60;
+const DAY: i64 = 24 * HOUR;
+
+/// The end of a pause of one hour that begins now.
+pub(crate) fn an_hour_from(now: i64) -> i64 {
+    now + HOUR
+}
+
+/// The end of a pause "until tomorrow": when tomorrow begins, at midnight where the user is.
+pub(crate) fn tomorrow_from(now: i64, utc_offset_s: i64) -> i64 {
+    ((now + utc_offset_s).div_euclid(DAY) + 1) * DAY - utc_offset_s
+}
+
+/// `now`: `None` before the first reading, when nothing can be paused yet.
+pub(crate) fn history(
+    state: &HistoryState,
+    now: Option<i64>,
+    utc_offset_s: i64,
+    texts: &Texts,
+) -> HistoryGroup {
     let keep_text = match state.file_bytes {
         Some(bytes) => texts
             .text(
@@ -67,6 +99,25 @@ pub(crate) fn history(state: &HistoryState, texts: &Texts) -> HistoryGroup {
         Erasing::Done => "settings-deleted",
         Erasing::None if !state.keep => "settings-delete-off",
         Erasing::None => "settings-delete-text",
+    };
+    let until = state
+        .paused_until
+        .zip(now)
+        .filter(|&(until, now)| state.keep && until > now);
+    let pause = match until {
+        Some((until, now)) if until == tomorrow_from(now, utc_offset_s) => {
+            word(texts, "settings-paused-tomorrow")
+        }
+        Some((until, _)) => texts
+            .text(
+                "settings-paused",
+                &[(
+                    "time",
+                    Value::Text(crate::look_back::clock(until, utc_offset_s)),
+                )],
+            )
+            .unwrap_or_default(),
+        None => word(texts, "settings-pause"),
     };
     HistoryGroup {
         title: word(texts, "settings-history"),
@@ -86,6 +137,12 @@ pub(crate) fn history(state: &HistoryState, texts: &Texts) -> HistoryGroup {
                 (length, days(texts, "settings-days", length), chosen)
             })
             .collect(),
+        pause: Row {
+            name: pause,
+            text: word(texts, "settings-pause-text"),
+        },
+        paused: until.is_some(),
+        can_pause: state.keep && now.is_some(),
         delete: Row {
             name: word(texts, "settings-delete"),
             text: word(texts, deleting),
@@ -135,13 +192,52 @@ mod tests {
         Texts::english()
     }
 
+    /// 14:32 on a day, UTC.
+    const NOW: i64 = 1_766_000_000 / DAY * DAY + 14 * HOUR + 32 * 60;
+
+    #[test]
+    fn a_pause_says_until_when_and_ends_by_itself() {
+        let texts = texts();
+        let mut state = HistoryState::default();
+        let group = history(&state, Some(NOW), 0, &texts);
+        assert_eq!(group.pause.name, "Pause the history");
+        assert_eq!(
+            group.pause.text,
+            "Nothing is recorded until then. Look back shows a gap."
+        );
+        assert!(group.can_pause && !group.paused);
+        assert!(!history(&state, None, 0, &texts).can_pause, "no time yet");
+
+        state.paused_until = Some(an_hour_from(NOW));
+        let group = history(&state, Some(NOW), 0, &texts);
+        assert!(group.paused);
+        assert_eq!(group.pause.name, "The history is paused until 15:32");
+        // Two hours east of UTC it is 17:32 there.
+        let east = history(&state, Some(NOW), 2 * HOUR, &texts);
+        assert_eq!(east.pause.name, "The history is paused until 17:32");
+
+        state.paused_until = Some(tomorrow_from(NOW, 0));
+        assert_eq!(state.paused_until, Some(NOW - NOW % DAY + DAY));
+        let group = history(&state, Some(NOW), 0, &texts);
+        assert_eq!(group.pause.name, "The history is paused until tomorrow");
+        // Where it is 1:32 already, tomorrow begins in 22 hours 28 minutes.
+        assert_eq!(tomorrow_from(NOW, 11 * HOUR), NOW + 22 * HOUR + 28 * 60);
+
+        // Its end has come, or the history is off: nothing is paused.
+        let later = history(&state, Some(NOW + DAY), 0, &texts);
+        assert!(!later.paused);
+        assert_eq!(later.pause.name, "Pause the history");
+        state.keep = false;
+        let off = history(&state, Some(NOW), 0, &texts);
+        assert!(!off.paused && !off.can_pause);
+    }
     #[test]
     fn the_group_says_how_large_the_file_is_and_what_is_chosen() {
         let state = HistoryState {
             file_bytes: Some(15 * 1024 * 1024),
             ..HistoryState::default()
         };
-        let group = history(&state, &texts());
+        let group = history(&state, Some(NOW), 0, &texts());
         assert_eq!(group.title, "History");
         assert_eq!(group.keep.name, "Keep a history on this PC");
         assert!(group.on && group.can_change && group.can_delete);
@@ -171,7 +267,7 @@ mod tests {
             keep: false,
             ..HistoryState::default()
         };
-        let group = history(&state, &texts());
+        let group = history(&state, Some(NOW), 0, &texts());
         assert!(!group.on && !group.can_change && !group.can_delete);
         assert!(!group.keep_for.text.contains("MB"));
         assert_eq!(group.delete.text, "There is no history while it is off.");
@@ -183,11 +279,11 @@ mod tests {
             erasing: Erasing::Running,
             ..HistoryState::default()
         };
-        let group = history(&state, &texts());
+        let group = history(&state, Some(NOW), 0, &texts());
         assert!(!group.can_delete);
         assert_eq!(group.delete.text, "The deletion is still being finished.");
         state.erasing = Erasing::Done;
-        let group = history(&state, &texts());
+        let group = history(&state, Some(NOW), 0, &texts());
         assert!(group.can_delete);
         assert_eq!(group.delete.text, "History deleted.");
     }

@@ -6,7 +6,7 @@ use super::{
     pages::{M, button, button_face},
 };
 use crate::{
-    settings::{self, Ask, Row},
+    settings::{self, Ask, Pause, Row},
     theme::{Palette, Tokens, TypeRole},
 };
 use gpui_kit::{
@@ -160,7 +160,8 @@ impl MainView {
         let tokens = Tokens::get();
         let (title, body) = (tokens.role("title"), tokens.role("body"));
         let state = self.history.state();
-        let group = settings::history(&state, &self.texts);
+        let now = self.source.latest().map(|snapshot| snapshot.unix_s);
+        let group = settings::history(&state, now, (self.utc_offset)(), &self.texts);
         let word = |id: &str| self.texts.text(id, &[]).unwrap_or_else(|| id.to_owned());
         let width = (f32::from(window.viewport_size().width) - 184. - M - R).clamp(240., COLUMN);
 
@@ -186,6 +187,42 @@ impl MainView {
                 }
             },
         ));
+        let pause =
+            |how: Pause| cx.listener(move |this: &mut Self, _, _, cx| this.pause_history(how, cx));
+        let pausing = if group.paused {
+            let go_on = button(
+                "settings-go-on",
+                word("settings-go-on"),
+                true,
+                false,
+                palette,
+            );
+            vec![go_on.on_click(pause(Pause::GoOn)).into_any_element()]
+        } else {
+            let usable = group.can_pause;
+            let hour = button(
+                "settings-pause-hour",
+                word("settings-pause-hour"),
+                usable,
+                false,
+                palette,
+            );
+            let tomorrow = button(
+                "settings-pause-tomorrow",
+                word("settings-pause-tomorrow"),
+                usable,
+                false,
+                palette,
+            );
+            if usable {
+                vec![
+                    hour.on_click(pause(Pause::Hour)).into_any_element(),
+                    tomorrow.on_click(pause(Pause::Tomorrow)).into_any_element(),
+                ]
+            } else {
+                vec![hour.into_any_element(), tomorrow.into_any_element()]
+            }
+        };
         let usable = group.can_delete;
         let ask = |deletion: Deletion| {
             cx.listener(move |this: &mut Self, _, window, cx| {
@@ -257,6 +294,12 @@ impl MainView {
                         palette,
                     ))
                     .child(row(
+                        &group.pause,
+                        false,
+                        h_flex().gap(px(8.)).children(pausing).into_any_element(),
+                        palette,
+                    ))
+                    .child(row(
                         &group.delete,
                         false,
                         h_flex().gap(px(8.)).children(deletes).into_any_element(),
@@ -269,6 +312,22 @@ impl MainView {
             .child(column)
             .children(self.history_question(palette, cx))
             .into_any_element()
+    }
+
+    /// Pauses the history for an hour or until tomorrow, or lets it go on. Look back and the last
+    /// hour ask again, so that the gap shows at once.
+    pub(super) fn pause_history(&mut self, how: Pause, cx: &mut Context<Self>) {
+        let Some(now) = self.source.latest().map(|snapshot| snapshot.unix_s) else {
+            return;
+        };
+        self.history.pause(match how {
+            Pause::Hour => Some(settings::an_hour_from(now)),
+            Pause::Tomorrow => Some(settings::tomorrow_from(now, (self.utc_offset)())),
+            Pause::GoOn => None,
+        });
+        self.look_back.wanted = true;
+        self.now_hour.wanted = true;
+        cx.notify();
     }
 
     /// Opens the question before history is deleted. Its main button keeps everything.

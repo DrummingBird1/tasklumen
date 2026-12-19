@@ -37,6 +37,10 @@ pub(crate) struct History {
     pub(crate) keep: bool,
     /// One of [`KEEP_DAYS`].
     pub(crate) keep_days: u32,
+    /// Until when nothing is recorded, in seconds since 1970, UTC. So a pause lasts also when
+    /// Tasklumen starts again before its end.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) paused_until: Option<i64>,
     #[serde(flatten)]
     others: Map<String, Value>,
 }
@@ -46,6 +50,7 @@ impl Default for History {
         Self {
             keep: true,
             keep_days: 30,
+            paused_until: None,
             others: Map::new(),
         }
     }
@@ -154,6 +159,9 @@ mod tests {
         let settings = parse(r#"{ "history": { "keep": false, "keep_days": 3 } }"#);
         assert!(!settings.history.keep);
         assert_eq!(settings.history.keep_days, 30);
+        assert_eq!(settings.history.paused_until, None);
+        let paused = parse(r#"{ "history": { "paused_until": 1766003600 } }"#);
+        assert_eq!(paused.history.paused_until, Some(1_766_003_600));
     }
 
     #[test]
