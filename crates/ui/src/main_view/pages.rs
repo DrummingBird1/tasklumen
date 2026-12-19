@@ -18,10 +18,14 @@ use tasklumen_core::model::{
 };
 
 /// The pages that are built. The others join the list when they are.
-pub(super) const PAGES: [(Page, &str); 3] = [
+pub(super) const PAGES: [(Page, &str); 7] = [
     (Page::Now, "nav-now"),
     (Page::Processes, "nav-processes"),
     (Page::Performance(PerfView::Cpu), "nav-performance"),
+    (Page::Startup, "nav-startup"),
+    (Page::Users, "nav-users"),
+    (Page::Details, "nav-details"),
+    (Page::Services, "nav-services"),
 ];
 
 /// Whether two pages are the same entry of the list: Performance is one, whatever device it shows.
@@ -54,6 +58,10 @@ fn text(role: TypeRole) -> gpui_kit::Div {
 impl MainView {
     /// Opens a page, and tells the probe what it shows from now on.
     pub(super) fn show(&mut self, page: Page) {
+        // The list of Startup apps is read again each time the page opens.
+        if page == Page::Startup && self.page != Page::Startup {
+            self.ask_startup();
+        }
         self.page = page;
         if let Page::Performance(view) = page {
             self.last_perf = view;
@@ -74,7 +82,10 @@ impl MainView {
         self.show(page);
         let _ = self.close_menu(window, cx);
         window.focus(
-            if page == Page::Processes {
+            if matches!(
+                page,
+                Page::Processes | Page::Startup | Page::Users | Page::Details | Page::Services
+            ) {
                 &self.table_focus
             } else {
                 &self.focus
@@ -95,12 +106,39 @@ impl MainView {
             Page::Performance(view) => {
                 ColumnSet::of(&[Column::Name]).with(crate::performance::measure(view).column())
             }
+            Page::Users => ColumnSet::of(&[
+                Column::Name,
+                Column::Session,
+                Column::Cpu,
+                Column::Memory,
+                Column::Disk,
+                Column::Network,
+            ]),
+            Page::Details => ColumnSet::of(&[
+                Column::Name,
+                Column::Pid,
+                Column::Status,
+                Column::User,
+                Column::Description,
+                Column::Cpu,
+                Column::CpuTime,
+                Column::Memory,
+            ]),
             _ => ColumnSet::EMPTY,
         };
         let rows = match self.page {
             Page::Processes => processes::shown(self.source.latest().as_deref(), &self.table)
                 .into_iter()
                 .collect(),
+            Page::Details => crate::details::shown(
+                self.source.latest().as_deref(),
+                &self.details,
+                &self.table.filter,
+                self.details_top,
+                &self.texts,
+            )
+            .into_iter()
+            .collect(),
             _ => Default::default(),
         };
         self.source.set_demand(
@@ -506,7 +544,11 @@ impl MainView {
     }
 
     /// The question before a task is ended: one sentence, one reason, the safe way first.
-    fn question(&self, palette: &Palette, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
+    pub(super) fn question(
+        &self,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui_kit::AnyElement> {
         let target = self.question.clone()?;
         let tokens = Tokens::get();
         let (title, body) = (tokens.role("title"), tokens.role("body"));
@@ -629,10 +671,16 @@ impl MainView {
         self.demand();
     }
 
-    /// What the search field holds now. Typing on another page opens Processes; the selection stays
-    /// only if its row is still in the table (`system.md` 10.7).
+    /// What the search field holds now. Typing on another page opens Processes, except on Details,
+    /// which the field searches itself; the selection stays only if its row is still in the table
+    /// (`system.md` 10.7).
     pub(super) fn filter(&mut self, value: String, cx: &mut Context<Self>) {
         self.table.filter = value;
+        if self.page == Page::Details {
+            self.demand();
+            cx.notify();
+            return;
+        }
         if !self.table.filter.trim().is_empty() && self.page != Page::Processes {
             self.show(Page::Processes);
         }
@@ -686,7 +734,7 @@ fn found(
 }
 
 /// A small button. The main one is filled with the accent colour; a disabled one does nothing.
-fn button(
+pub(super) fn button(
     id: &'static str,
     label: String,
     enabled: bool,

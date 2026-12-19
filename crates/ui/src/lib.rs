@@ -9,11 +9,15 @@ extern crate gpui_kit as gpui;
 pub use gpui_kit;
 
 mod assets;
+mod details;
 mod main_view;
 mod now;
 mod performance;
 mod processes;
+mod services;
+mod startup_apps;
 pub mod theme;
+mod users;
 
 pub use assets::Assets;
 pub use main_view::{Gate, MainView, Page, Started};

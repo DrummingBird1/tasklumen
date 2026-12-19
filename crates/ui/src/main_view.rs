@@ -28,6 +28,8 @@ pub struct Started {
     pub settled: Box<dyn FnOnce(Gate)>,
     /// The page that opens first.
     pub page: Page,
+    /// Seconds from UTC to the time of this PC now, for the times that Users shows.
+    pub utc_offset: fn() -> i64,
 }
 
 /// Why the start is settled.
@@ -72,6 +74,19 @@ pub struct MainView {
     recent: crate::performance::Recent,
     /// The device that Performance opened last.
     last_perf: PerfView,
+    /// The service selected on Services, by the name Windows uses.
+    service: Option<Arc<str>>,
+    service_scroll: UniformListScrollHandle,
+    /// How Details is sorted, and the process selected in it.
+    details: crate::details::View,
+    details_scroll: UniformListScrollHandle,
+    /// The first row of Details on the screen when the demand was made.
+    details_top: usize,
+    /// Who is selected and opened on Users.
+    users: crate::users::View,
+    utc_offset: fn() -> i64,
+    /// The list of Startup apps, asked for when the page opens.
+    startup: crate::startup_apps::Asked,
     _news: Task<()>,
     _search: Subscription,
 }
@@ -108,6 +123,7 @@ impl MainView {
                     if let Some(snapshot) = this.source.latest() {
                         this.recent.push(&snapshot);
                     }
+                    this.take_answers();
                     cx.notify();
                 });
                 if shown.is_err() {
@@ -130,7 +146,10 @@ impl MainView {
         let (focus, table_focus) = (cx.focus_handle(), cx.focus_handle());
         // The content of the first page has the keyboard: on Processes the table.
         window.focus(
-            if started.page == Page::Processes {
+            if matches!(
+                started.page,
+                Page::Processes | Page::Startup | Page::Users | Page::Details | Page::Services
+            ) {
                 &table_focus
             } else {
                 &focus
@@ -145,7 +164,7 @@ impl MainView {
             Page::Performance(view) => view,
             _ => PerfView::Cpu,
         };
-        let view = Self {
+        let mut view = Self {
             source,
             texts,
             first_frame: Some(started.first_frame),
@@ -165,10 +184,21 @@ impl MainView {
             scroll: UniformListScrollHandle::new(),
             recent,
             last_perf,
+            service: None,
+            service_scroll: UniformListScrollHandle::new(),
+            details: crate::details::View::default(),
+            details_scroll: UniformListScrollHandle::new(),
+            details_top: 0,
+            users: crate::users::View::default(),
+            utc_offset: started.utc_offset,
+            startup: crate::startup_apps::Asked::default(),
             _news: news,
             _search: typed,
         };
         view.demand();
+        if view.page == Page::Startup {
+            view.ask_startup();
+        }
         view
     }
 }
@@ -176,6 +206,9 @@ impl MainView {
 impl Render for MainView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.keep_menu(window, cx);
+        if self.page == Page::Details {
+            self.follow_details_scroll();
+        }
         let snapshot = self.source.latest();
         let snapshot = snapshot.as_deref();
         if let Some(report) = self.first_frame.take() {
@@ -212,6 +245,10 @@ impl Render for MainView {
                 .processes_page(snapshot, table, &palette, cx)
                 .into_any_element(),
             Page::Performance(view) => self.performance_page(view, snapshot, &palette, window, cx),
+            Page::Startup => self.startup_page(&palette, window, cx),
+            Page::Users => self.users_page(snapshot, &palette, window, cx),
+            Page::Details => self.details_page(snapshot, &palette, window, cx),
+            Page::Services => self.services_page(snapshot, &palette, window, cx),
             _ => self.now_page(snapshot, &palette).into_any_element(),
         };
         v_flex()
@@ -670,11 +707,15 @@ fn sentence_of(view: &MainView) -> tasklumen_i18n::Sentence {
     now::sentence(view.source.latest().as_deref(), &view.texts)
 }
 
+mod details;
 mod keys;
 mod menu;
 mod pages;
 mod performance;
+mod services;
+mod startup_apps;
 mod title_bar;
+mod users;
 
 #[cfg(test)]
 mod tests;
