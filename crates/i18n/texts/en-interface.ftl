@@ -264,6 +264,38 @@ service-start-automatic = Automatic
 service-start-delayed = Automatic, delayed
 service-start-manual = When needed
 service-start-disabled = Turned off
+users-title-you = { $name } is using { $size } of memory in { $count ->
+    [one] one process
+   *[other] { $count } processes
+}.
+users-title-away = { $name } is signed in but away, and uses { $size } of memory.
+users-title-other = { $name } is signed in too, and uses { $size } of memory.
+users-title-windows = Windows and services use { $size } of memory in { $count ->
+    [one] one process
+   *[other] { $count } processes
+}.
+users-title-alone = Only you are signed in to this PC.
+users-session = Session { $id }
+users-you = You
+users-disconnected = Disconnected
+users-windows = Windows and services
+users-more = { $count ->
+    [one] one more process
+   *[other] { $count } more processes
+}
+users-name = Name
+users-signed-in = Signed in
+users-cpu = Processor
+users-memory = Memory
+users-disk = Disk
+users-network = Network
+users-disconnect = Disconnect
+users-sign-out = Sign out
+users-later = Disconnecting and signing out come with a later version.
+users-no-signin = The sign-in time cannot be read.
+users-no-cpu = The processor use cannot be read.
+users-no-disk = The disk use cannot be read.
+users-no-net = The network use cannot be read.
 details-title = { $name }, PID { $pid }, is using { $size } of memory.
 details-title-all = { $count } processes are using { $size } of memory.
 details-none = No process matches “{ $filter }”.

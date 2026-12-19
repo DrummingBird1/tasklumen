@@ -80,7 +80,7 @@ pub(crate) struct Cell {
 }
 
 impl Cell {
-    fn value(text: String, zero: bool) -> Self {
+    pub(crate) fn value(text: String, zero: bool) -> Self {
         Self {
             text,
             why: None,
@@ -88,7 +88,7 @@ impl Cell {
         }
     }
 
-    fn missing(why: String) -> Self {
+    pub(crate) fn missing(why: String) -> Self {
         Self {
             text: MISSING.to_owned(),
             why: Some(why),

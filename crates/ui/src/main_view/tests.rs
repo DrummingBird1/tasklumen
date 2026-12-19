@@ -26,6 +26,7 @@ fn open(
         first_frame: Box::new(move || first.borrow_mut().push("first frame".into())),
         settled: Box::new(move |gate| settled.borrow_mut().push(format!("{gate:?}"))),
         page: crate::Page::Now,
+        utc_offset: || 0,
     };
     let texts = Arc::new(Texts::english());
     let (view, cx) = cx.add_window_view(|window, cx| {
@@ -193,7 +194,7 @@ fn performance_turns_with_the_pages_and_keeps_the_device_that_was_open(cx: &mut 
     draw(cx);
     cx.simulate_keystrokes("ctrl-tab");
     draw(cx);
-    assert_eq!(page(cx), crate::Page::Details);
+    assert_eq!(page(cx), crate::Page::Users);
     cx.simulate_keystrokes("ctrl-shift-tab");
     draw(cx);
     assert_eq!(page(cx), crate::Page::Performance(PerfView::Memory));

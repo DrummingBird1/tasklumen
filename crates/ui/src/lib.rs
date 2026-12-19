@@ -16,6 +16,7 @@ mod performance;
 mod processes;
 mod services;
 pub mod theme;
+mod users;
 
 pub use assets::Assets;
 pub use main_view::{Gate, MainView, Page, Started};

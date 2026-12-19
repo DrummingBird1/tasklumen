@@ -98,7 +98,11 @@ impl MainView {
             tokens.role("value"),
         );
         let Some(table) = self.details_table(snapshot) else {
+            // The table has the keyboard also while the processes are read.
             return v_flex()
+                .size_full()
+                .key_context(super::TABLE)
+                .track_focus(&self.table_focus)
                 .p(px(M))
                 .child(
                     words(body)

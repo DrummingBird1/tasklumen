@@ -44,3 +44,6 @@ Nothing has been released yet.
 - The page Details: one row for each process with its PID, status, user, processor, memory and
   processor time, sorted by a click on a head, with the totals above. The search field filters it
   by name, description or PID, and End task asks first, as on Processes.
+- The page Users: one row for each person who is signed in, and one for Windows and services, with
+  processor, memory on a ruler, disk and network; together they add up to the PC. An opened person
+  shows their apps, largest first. Disconnect and Sign out are shown but off for now.

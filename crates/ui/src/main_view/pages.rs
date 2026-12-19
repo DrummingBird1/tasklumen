@@ -18,10 +18,11 @@ use tasklumen_core::model::{
 };
 
 /// The pages that are built. The others join the list when they are.
-pub(super) const PAGES: [(Page, &str); 5] = [
+pub(super) const PAGES: [(Page, &str); 6] = [
     (Page::Now, "nav-now"),
     (Page::Processes, "nav-processes"),
     (Page::Performance(PerfView::Cpu), "nav-performance"),
+    (Page::Users, "nav-users"),
     (Page::Details, "nav-details"),
     (Page::Services, "nav-services"),
 ];
@@ -76,7 +77,10 @@ impl MainView {
         self.show(page);
         let _ = self.close_menu(window, cx);
         window.focus(
-            if matches!(page, Page::Processes | Page::Details | Page::Services) {
+            if matches!(
+                page,
+                Page::Processes | Page::Users | Page::Details | Page::Services
+            ) {
                 &self.table_focus
             } else {
                 &self.focus
@@ -97,6 +101,14 @@ impl MainView {
             Page::Performance(view) => {
                 ColumnSet::of(&[Column::Name]).with(crate::performance::measure(view).column())
             }
+            Page::Users => ColumnSet::of(&[
+                Column::Name,
+                Column::Session,
+                Column::Cpu,
+                Column::Memory,
+                Column::Disk,
+                Column::Network,
+            ]),
             Page::Details => ColumnSet::of(&[
                 Column::Name,
                 Column::Pid,

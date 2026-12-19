@@ -28,6 +28,8 @@ pub struct Started {
     pub settled: Box<dyn FnOnce(Gate)>,
     /// The page that opens first.
     pub page: Page,
+    /// Seconds from UTC to the time of this PC now, for the times that Users shows.
+    pub utc_offset: fn() -> i64,
 }
 
 /// Why the start is settled.
@@ -80,6 +82,9 @@ pub struct MainView {
     details_scroll: UniformListScrollHandle,
     /// The first row of Details on the screen when the demand was made.
     details_top: usize,
+    /// Who is selected and opened on Users.
+    users: crate::users::View,
+    utc_offset: fn() -> i64,
     _news: Task<()>,
     _search: Subscription,
 }
@@ -140,7 +145,7 @@ impl MainView {
         window.focus(
             if matches!(
                 started.page,
-                Page::Processes | Page::Details | Page::Services
+                Page::Processes | Page::Users | Page::Details | Page::Services
             ) {
                 &table_focus
             } else {
@@ -181,6 +186,8 @@ impl MainView {
             details: crate::details::View::default(),
             details_scroll: UniformListScrollHandle::new(),
             details_top: 0,
+            users: crate::users::View::default(),
+            utc_offset: started.utc_offset,
             _news: news,
             _search: typed,
         };
@@ -231,6 +238,7 @@ impl Render for MainView {
                 .processes_page(snapshot, table, &palette, cx)
                 .into_any_element(),
             Page::Performance(view) => self.performance_page(view, snapshot, &palette, window, cx),
+            Page::Users => self.users_page(snapshot, &palette, window, cx),
             Page::Details => self.details_page(snapshot, &palette, window, cx),
             Page::Services => self.services_page(snapshot, &palette, window, cx),
             _ => self.now_page(snapshot, &palette).into_any_element(),
@@ -698,6 +706,7 @@ mod pages;
 mod performance;
 mod services;
 mod title_bar;
+mod users;
 
 #[cfg(test)]
 mod tests;
