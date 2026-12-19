@@ -13,9 +13,13 @@ use std::{
     fs,
     io::{self, Read as _},
     path::Path,
+    sync::Arc,
     thread,
 };
-use tasklumen_core::history::KEEP_DAYS;
+use tasklumen_core::{
+    history::{KEEP_DAYS, NotRecorded},
+    model::AppKey,
+};
 
 /// In the folder of the files of the user.
 const FILE: &str = "settings.json";
@@ -41,8 +45,42 @@ pub(crate) struct History {
     /// Tasklumen starts again before its end.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) paused_until: Option<i64>,
+    /// The apps that are recorded only in the sum of all others, with the names that Settings
+    /// shows: the one place that keeps them (`rules.md` 8).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) not_recorded: Vec<App>,
     #[serde(flatten)]
     others: Map<String, Value>,
+}
+
+/// An app in the list of those that are not recorded. The key stays text here, so that one that
+/// cannot be read loses only itself, not the whole file.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct App {
+    pub(crate) key: String,
+    pub(crate) name: String,
+}
+
+impl History {
+    /// The list as the history knows it. What is not the key of an app is left out.
+    pub(crate) fn not_recorded(&self) -> Vec<NotRecorded> {
+        let read = |app: &App| {
+            Some(NotRecorded {
+                key: AppKey::try_from(Arc::<str>::from(app.key.as_str())).ok()?,
+                name: app.name.clone(),
+            })
+        };
+        self.not_recorded.iter().filter_map(read).collect()
+    }
+
+    pub(crate) fn set_not_recorded(&mut self, apps: &[NotRecorded]) {
+        let write = |app: &NotRecorded| App {
+            key: app.key.to_string(),
+            name: app.name.clone(),
+        };
+        self.not_recorded = apps.iter().map(write).collect();
+    }
 }
 
 impl Default for History {
@@ -51,6 +89,7 @@ impl Default for History {
             keep: true,
             keep_days: 30,
             paused_until: None,
+            not_recorded: Vec::new(),
             others: Map::new(),
         }
     }
@@ -162,6 +201,29 @@ mod tests {
         assert_eq!(settings.history.paused_until, None);
         let paused = parse(r#"{ "history": { "paused_until": 1766003600 } }"#);
         assert_eq!(paused.history.paused_until, Some(1_766_003_600));
+    }
+
+    #[test]
+    fn a_key_that_cannot_be_read_loses_only_itself() {
+        let text = r#"{ "history": { "keep_days": 7, "not_recorded": [
+            { "key": "exe:harbor labs/harborsync.exe", "name": "Harbor Sync" },
+            { "key": "C:\\Users\\x\\a.exe", "name": "A" } ] } }"#;
+        let settings = parse(text);
+        assert_eq!(settings.history.keep_days, 7);
+        let apps = settings.history.not_recorded();
+        assert_eq!(apps.len(), 1);
+        assert_eq!(apps[0].key.as_str(), "exe:harbor labs/harborsync.exe");
+        assert_eq!(apps[0].name, "Harbor Sync");
+
+        let mut history = History::default();
+        history.set_not_recorded(&apps);
+        let saved = serde_json::to_value(&history).unwrap();
+        assert_eq!(saved["not_recorded"][0]["name"], "Harbor Sync");
+        let none = serde_json::to_value(History::default()).unwrap();
+        assert!(
+            none.get("not_recorded").is_none(),
+            "an empty list is not written"
+        );
     }
 
     #[test]

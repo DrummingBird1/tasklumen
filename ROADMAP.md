@@ -22,7 +22,8 @@ roadmap: there is no separate project board.
 ## Next
 
 1. **History.** The last 30 days on your PC: app history, Look back and their settings, with a
-   pause and a copy to save, are there; next are apps that are not recorded.
+   pause, apps that are not recorded and a copy to save, are there; next is the line on the first
+   run that says that a history is kept.
 2. **More of the app.** Search for files and ports, the command palette, the tray, the widget and the
    `tl` command. Actions that are shown but off today, such as starting a service or switching a
    startup app.

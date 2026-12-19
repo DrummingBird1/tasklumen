@@ -7,6 +7,7 @@
 use crate::{app::Args, files, settings};
 use parking_lot::Mutex;
 use std::{
+    collections::BTreeSet,
     fs,
     path::PathBuf,
     sync::{
@@ -19,9 +20,9 @@ use std::{
 use tasklumen_core::{
     history::{
         AppHistory, Deletion, Erasing, Gap, GapKind, HistoryControl, HistoryRead as _, HistorySink,
-        HistoryState, KEEP_DAYS, LookBack, TimeRange, UserMark,
+        HistoryState, KEEP_DAYS, LookBack, TimeRange, UserMark, not_recorded,
     },
-    model::{Mono, ProbeSource, Snapshot, Statics},
+    model::{AppKey, Mono, ProbeSource, Snapshot, Statics},
     rules::{Frame, Verdict},
 };
 use tasklumen_history::{PcFacts, SqliteStore};
@@ -113,6 +114,9 @@ pub(crate) fn settled(source: Arc<dyn ProbeSource>) {
             }
         });
         store.keep_for(wishes.keep_days);
+        // Before the file opens, so that it is left out of the file at once.
+        let left_out = wishes.not_recorded().into_iter().map(|app| app.key);
+        store.leave_out(left_out.collect(), Duration::ZERO);
         let Some(file) = file() else {
             eprintln!("The history is only in memory: Windows did not say where data lie.");
             return;
@@ -191,6 +195,7 @@ impl HistoryControl for Control {
             file_bytes: wishes.keep.then(file_size).flatten(),
             erasing,
             paused_until: wishes.paused_until.filter(|_| wishes.keep),
+            not_recorded: wishes.not_recorded(),
         }
     }
 
@@ -267,6 +272,26 @@ impl HistoryControl for Control {
             } else {
                 store.resume();
             }
+        }
+    }
+
+    fn record(&self, key: &AppKey, name: &str, record: bool) {
+        let before = settings::current().history.not_recorded();
+        let apps = not_recorded(&before, key, name, record);
+        if apps == before || !settings::change(|settings| settings.history.set_not_recorded(&apps))
+        {
+            return;
+        }
+        let keys: BTreeSet<AppKey> = apps.into_iter().map(|app| app.key).collect();
+        let in_file = keys.clone();
+        let started = in_background("history-leave-out", move |store, _| {
+            if !store.leave_out(in_file, ERASE_AT_MOST) {
+                eprintln!("An app that is not recorded is still in the file.");
+            }
+        });
+        // Without a file only the memory holds it.
+        if !started && let Some(store) = STORE.get() {
+            store.leave_out(keys, Duration::ZERO);
         }
     }
 

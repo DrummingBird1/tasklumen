@@ -37,6 +37,10 @@ All notable changes are listed here. The format follows
   is a table (CSV) with a row for each minute of the last 7 days and each 5 minutes before, with
   what was found then. A name that ends in .json gets everything for a program: the readings, the
   findings with what Tasklumen said, the gaps and why, and what each app used on each day.
+- "Apps that are not recorded" in Settings: an app chosen there, after a question, is kept only
+  in the sum of all other apps, also for what it used before, and what Tasklumen found about it is
+  deleted from the history. Its name stays only in the settings file. "Record again" takes it off
+  the list; its past stays with the others.
 
 ### Changed
 
