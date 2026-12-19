@@ -1,4 +1,4 @@
-use super::{Kind, Measure, View, table, target};
+use super::{Kind, Measure, View, find, table, target};
 use tasklumen_core::model::{Actions, Mono, ProbeSource, RowRef, Section};
 use tasklumen_core::sim::{SimProbe, Story};
 use tasklumen_i18n::Texts;
@@ -107,4 +107,73 @@ fn an_ended_app_leaves_the_table_and_windows_is_never_offered() {
     let snapshot = source.latest();
     let table = table(snapshot.as_deref(), &View::default(), &texts).unwrap();
     assert!(table.rows.iter().all(|row| row.name != "Lanternfish Video"));
+}
+
+#[test]
+fn letters_are_found_whatever_their_case() {
+    assert_eq!(find("Lanternfish Video", "fish v"), Some(7..13));
+    assert_eq!(find("Lanternfish Video", "LANTERN"), Some(0..7));
+    assert_eq!(find("Größe", "ÖSS"), None);
+    assert_eq!(find("Größe", "öß"), Some(2..6));
+    assert_eq!(find("Lanternfish", ""), None);
+    assert_eq!(find("Lanternfish", "fishes"), None);
+}
+
+#[test]
+fn the_filter_keeps_the_apps_that_match_and_counts_their_processes() {
+    let texts = Texts::english();
+    let source = after(Story::CpuHog, 40);
+    let snapshot = source.latest();
+    let all = table(snapshot.as_deref(), &View::default(), &texts).unwrap();
+    let total = snapshot
+        .as_ref()
+        .unwrap()
+        .procs
+        .data
+        .value()
+        .unwrap()
+        .rows
+        .len();
+    let hog = all
+        .rows
+        .iter()
+        .find(|row| row.name == "Lanternfish Video")
+        .and_then(|row| row.id)
+        .unwrap();
+    let mut view = View {
+        filter: " lantern".to_owned(),
+        ..View::default()
+    };
+    // Opened apps are closed while filtering.
+    if let RowRef::App(id) = hog {
+        view.open.insert(id);
+    }
+    let found = table(snapshot.as_deref(), &view, &texts).unwrap();
+    let apps: Vec<_> = found
+        .rows
+        .iter()
+        .filter(|row| row.kind == Kind::App)
+        .collect();
+    assert_eq!(apps.len(), 1);
+    assert_eq!(apps[0].name, "Lanternfish Video");
+    assert_eq!(apps[0].found, Some(0..7));
+    assert!(found.rows.iter().all(|row| row.kind != Kind::Process));
+    assert_eq!(found.count, format!("2 of {total}"));
+    assert_eq!(found.title, "2 processes match \u{201c}lantern\u{201d}.");
+    assert_eq!(found.show_all, Some(format!("Show all {total} processes")));
+    assert_eq!(all.show_all, None);
+
+    // A PID finds its app, although the name does not hold the digits.
+    let snapshot = snapshot.as_deref().unwrap();
+    let RowRef::App(id) = hog else { unreachable!() };
+    let lead = snapshot.apps.data.value().unwrap().group(id).unwrap().lead;
+    view.filter = lead.pid.to_string();
+    let by_pid = table(Some(snapshot), &view, &texts).unwrap();
+    let row = by_pid.rows.iter().find(|row| row.id == Some(hog)).unwrap();
+    assert_eq!(row.found, None);
+
+    view.filter = "zzqx".to_owned();
+    let nothing = table(Some(snapshot), &view, &texts).unwrap();
+    assert!(nothing.rows.is_empty());
+    assert_eq!(nothing.title, "Nothing matches \u{201c}zzqx\u{201d}.");
 }

@@ -158,3 +158,36 @@ fn a_task_is_ended_only_after_its_question_and_then_leaves_the_table(cx: &mut Te
             .all(|group| texts.title(&group.title) != "Lanternfish Video")
     );
 }
+
+#[gpui_kit::test]
+fn ctrl_f_and_typing_filter_processes_and_escape_clears(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    cx.update(crate::init);
+    let source = sim(Story::CpuHog);
+    let (view, cx, _) = open(source.clone(), cx);
+    run_until(&source, 40);
+    draw(cx);
+
+    // On Now, typing into the field opens Processes.
+    cx.simulate_keystrokes("ctrl-f");
+    cx.simulate_input("lantern");
+    draw(cx);
+    let texts = Texts::english();
+    let filtered = cx.update(|_, cx| {
+        let view = view.read(cx);
+        assert_eq!(view.page, crate::Page::Processes);
+        assert_eq!(view.table.filter, "lantern");
+        crate::processes::table(source.latest().as_deref(), &view.table, &texts).unwrap()
+    });
+    let names: Vec<_> = filtered
+        .rows
+        .iter()
+        .filter(|row| row.kind == crate::processes::Kind::App)
+        .map(|row| row.name.as_str())
+        .collect();
+    assert_eq!(names, ["Lanternfish Video"]);
+
+    cx.simulate_keystrokes("escape");
+    draw(cx);
+    cx.update(|_, cx| assert_eq!(view.read(cx).table.filter, ""));
+}

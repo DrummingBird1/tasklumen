@@ -106,8 +106,11 @@ fn options(args: Args, cx: &App) -> WindowOptions {
     WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, content, cx))),
         window_min_size: Some(size(px(720.), px(480.))),
+        // The title bar is our own row (`system.md` 5.2). Windows keeps the border, the shadow,
+        // snapping and the menu of the caption buttons.
         titlebar: Some(TitlebarOptions {
             title: Some("Tasklumen".into()),
+            appears_transparent: true,
             ..Default::default()
         }),
         // A measurement does not take the keyboard away from whoever is using the PC.

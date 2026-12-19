@@ -3,10 +3,15 @@ use crate::{
     theme::{Palette, Tokens},
 };
 use gpui_kit::{
-    Context, FontWeight, HighlightStyle, Hsla, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, StyledText, Task,
-    UnderlineStyle, Window,
-    component::{ActiveTheme as _, Theme, h_flex, v_flex},
+    AppContext as _, Context, Entity, FocusHandle, FontWeight, HighlightStyle, Hsla,
+    InteractiveElement as _, IntoElement, ParentElement as _, Render,
+    StatefulInteractiveElement as _, Styled as _, StyledText, Subscription, Task, UnderlineStyle,
+    Window,
+    component::{
+        ActiveTheme as _, Theme, h_flex,
+        input::{InputEvent, InputState},
+        v_flex,
+    },
     div, px,
 };
 use std::sync::Arc;
@@ -48,8 +53,16 @@ pub struct MainView {
     question: Option<processes::Target>,
     /// What came of the last action, under the commands.
     note: Option<String>,
+    /// The search field in the title bar (`system.md` 5.2, 10.7).
+    search: Entity<InputState>,
+    /// The window itself, so that its keys work before anything else has the focus.
+    focus: FocusHandle,
     _news: Task<()>,
+    _search: Subscription,
 }
+
+/// The name under which the keys of the window are bound.
+pub(crate) const KEYS: &str = "Tasklumen";
 
 impl MainView {
     pub fn new(
@@ -60,6 +73,9 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        // Left or right to left as the texts read, not as the language of Windows: until the
+        // translations come, a Hebrew Windows shows English texts from left to right.
+        gpui_kit::base::LayoutDirection::from_locale(&texts.language()).set_global(cx);
         // Light or dark as chosen in Windows, also when that changes while the window is open.
         Theme::sync_system_appearance(Some(window), cx);
         cx.observe_window_appearance(window, |_, window, cx| {
@@ -75,6 +91,20 @@ impl MainView {
                 }
             }
         });
+        let placeholder = texts.text("search", &[]).unwrap_or_default();
+        let search = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(placeholder)
+                .clean_on_escape()
+        });
+        let typed = cx.subscribe_in(&search, window, |this, search, event, _, cx| {
+            if matches!(event, InputEvent::Change) {
+                let value = search.read(cx).value().to_string();
+                this.filter(value, cx);
+            }
+        });
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
         let view = Self {
             source,
             texts,
@@ -85,7 +115,10 @@ impl MainView {
             actions,
             question: None,
             note: None,
+            search,
+            focus,
             _news: news,
+            _search: typed,
         };
         view.demand();
         view
@@ -117,28 +150,49 @@ impl Render for MainView {
         }
 
         let palette = Tokens::get().system(cx.theme().mode.is_dark()).clone();
+        // The table is made once a frame: the page and the hits in the search field share it.
+        let table = (self.page == Page::Processes || !self.table.filter.is_empty())
+            .then(|| processes::table(snapshot, &self.table, &self.texts))
+            .flatten();
+        let hits = table
+            .as_ref()
+            .filter(|_| !self.table.filter.trim().is_empty())
+            .map(|table| table.count.clone());
         let page = match self.page {
             Page::Processes => self
-                .processes_page(snapshot, &palette, cx)
+                .processes_page(snapshot, table, &palette, cx)
                 .into_any_element(),
             _ => self.now_page(snapshot, &palette).into_any_element(),
         };
-        h_flex()
+        v_flex()
             .size_full()
+            .key_context(KEYS)
+            .track_focus(&self.focus)
+            .on_action(cx.listener(|this, _: &crate::Search, window, cx| {
+                this.search
+                    .update(cx, |search, cx| search.focus(window, cx));
+            }))
             .bg(palette.mica_flat)
             .text_color(palette.ink)
-            .child(self.pages(&palette, cx))
+            .child(self.title_bar(snapshot, hits, &palette, window, cx))
             .child(
-                div()
+                h_flex()
+                    .w_full()
                     .flex_1()
-                    .h_full()
-                    .overflow_hidden()
-                    .bg(palette.layer)
-                    .border_t_1()
-                    .border_l_1()
-                    .border_color(palette.rule)
-                    .rounded_tl(px(8.))
-                    .child(page),
+                    .min_h_0()
+                    .child(self.pages(&palette, cx))
+                    .child(
+                        div()
+                            .flex_1()
+                            .h_full()
+                            .overflow_hidden()
+                            .bg(palette.layer)
+                            .border_t_1()
+                            .border_l_1()
+                            .border_color(palette.rule)
+                            .rounded_tl(px(8.))
+                            .child(page),
+                    ),
             )
     }
 }
@@ -563,6 +617,7 @@ fn sentence_of(view: &MainView) -> tasklumen_i18n::Sentence {
 }
 
 mod pages;
+mod title_bar;
 
 #[cfg(test)]
 mod tests;

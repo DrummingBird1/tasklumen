@@ -166,3 +166,8 @@ fn every_reason_note_and_button_of_the_rules_has_a_text() {
         assert!(has(action.label()), "{}", action.label());
     }
 }
+
+#[test]
+fn the_texts_say_their_language() {
+    assert_eq!(super::Texts::english().language(), "en-US");
+}

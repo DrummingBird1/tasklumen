@@ -6,8 +6,8 @@ use crate::{
     theme::{Palette, Tokens, TypeRole},
 };
 use gpui_kit::{
-    Context, InteractiveElement as _, IntoElement, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _,
+    Context, FontWeight, HighlightStyle, InteractiveElement as _, IntoElement, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, StyledText, UnderlineStyle,
     component::{h_flex, v_flex},
     div, px, uniform_list,
 };
@@ -120,6 +120,7 @@ impl MainView {
     pub(super) fn processes_page(
         &self,
         snapshot: Option<&Snapshot>,
+        table: Option<processes::Table>,
         palette: &Palette,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
@@ -130,7 +131,7 @@ impl MainView {
             tokens.role("body"),
             tokens.role("value"),
         );
-        let Some(table) = processes::table(snapshot, &self.table, &self.texts) else {
+        let Some(table) = table else {
             return v_flex()
                 .p(px(48.))
                 .child(
@@ -241,7 +242,7 @@ impl MainView {
                                 text(body)
                                     .truncate()
                                     .font_weight(if row.lit { body.strong } else { body.weight })
-                                    .child(row.name.clone()),
+                                    .child(found(&row.name, row.found.clone(), palette)),
                             )
                             .children(
                                 row.detail.clone().map(|detail| {
@@ -313,8 +314,32 @@ impl MainView {
                 })
                 .collect()
         })
-        .w_full()
-        .flex_1();
+        .w_full();
+        // While filtering, the link stands 12 px under the last hit; without a filter the list
+        // reaches the bottom of the window.
+        let rows = if table.show_all.is_some() {
+            rows.h(px(ROW * table.rows.len() as f32))
+                .flex_shrink(1.)
+                .min_h_0()
+        } else {
+            rows.flex_1()
+        };
+        let show_all = table.show_all.clone().map(|label| {
+            div()
+                .id("show-all")
+                .ml(px(M))
+                .mt(px(12.))
+                .cursor_pointer()
+                .font_family(body.family)
+                .text_size(body.size)
+                .text_color(palette.accent)
+                .hover(|style| style.underline())
+                .child(label)
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.search
+                        .update(cx, |search, cx| search.clean(window, cx));
+                }))
+        });
 
         let commands = self.commands(snapshot, palette, cx);
         let question = self.question(palette, cx);
@@ -334,6 +359,7 @@ impl MainView {
             .child(commands)
             .child(heads)
             .child(rows)
+            .children(show_all)
             .children(question)
             .into_any_element()
     }
@@ -511,6 +537,24 @@ impl MainView {
         }
     }
 
+    /// What the search field holds now. Typing on another page opens Processes; the selection stays
+    /// only if its row is still in the table (`system.md` 10.7).
+    pub(super) fn filter(&mut self, value: String, cx: &mut Context<Self>) {
+        self.table.filter = value;
+        if !self.table.filter.trim().is_empty() && self.page != Page::Processes {
+            self.show(Page::Processes);
+        }
+        if let Some(selected) = self.table.selected {
+            let snapshot = self.source.latest();
+            let shown = processes::table(snapshot.as_deref(), &self.table, &self.texts)
+                .is_some_and(|table| table.rows.iter().any(|row| row.id == Some(selected)));
+            if !shown {
+                self.table.selected = None;
+            }
+        }
+        cx.notify();
+    }
+
     /// A click on a row selects it. A click on a selected app opens or closes its processes.
     fn choose(&mut self, id: RowRef) {
         if self.table.selected == Some(id)
@@ -522,6 +566,32 @@ impl MainView {
         }
         self.table.selected = Some(id);
     }
+}
+
+/// A name with the letters that the filter found in 700, with a line of 1 px under them.
+fn found(
+    name: &str,
+    letters: Option<std::ops::Range<usize>>,
+    palette: &Palette,
+) -> impl IntoElement + use<> {
+    let marks = letters
+        .into_iter()
+        .map(|letters| {
+            (
+                letters,
+                HighlightStyle {
+                    font_weight: Some(FontWeight::BOLD),
+                    underline: Some(UnderlineStyle {
+                        thickness: px(1.),
+                        color: Some(palette.ink),
+                        wavy: false,
+                    }),
+                    ..HighlightStyle::default()
+                },
+            )
+        })
+        .collect::<Vec<_>>();
+    StyledText::new(name.to_owned()).with_highlights(marks)
 }
 
 /// A small button. The main one is filled with the accent colour; a disabled one does nothing.

@@ -2,6 +2,7 @@
 //! selected, the head of the table with the totals, and the rows by section.
 
 use std::collections::HashSet;
+use std::ops::Range;
 use tasklumen_core::model::{
     AppGroup, Column, GroupId, ProcId, ProcRow, RowRef, Section, Sig, Snapshot, Sum,
 };
@@ -102,6 +103,8 @@ pub(crate) struct View {
     pub(crate) selected: Option<RowRef>,
     /// Apps whose processes are shown.
     pub(crate) open: HashSet<GroupId>,
+    /// What the user typed into the search field (`system.md` 10.7). Empty: no filter.
+    pub(crate) filter: String,
 }
 
 impl Default for View {
@@ -110,6 +113,7 @@ impl Default for View {
             sort: Some(Measure::Memory),
             selected: None,
             open: HashSet::new(),
+            filter: String::new(),
         }
     }
 }
@@ -150,6 +154,8 @@ pub(crate) struct Row {
     /// The app of the finding.
     pub(crate) lit: bool,
     pub(crate) selected: bool,
+    /// The letters of the name that the filter found: drawn in 700 with a line under them.
+    pub(crate) found: Option<Range<usize>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -169,6 +175,8 @@ pub(crate) struct Table {
     pub(crate) count: String,
     pub(crate) heads: Vec<Head>,
     pub(crate) rows: Vec<Row>,
+    /// While the filter is on: the link under the last hit, "Show all 142 processes".
+    pub(crate) show_all: Option<String>,
 }
 
 pub(crate) fn table(snapshot: Option<&Snapshot>, view: &View, texts: &Texts) -> Option<Table> {
@@ -225,6 +233,9 @@ pub(crate) fn table(snapshot: Option<&Snapshot>, view: &View, texts: &Texts) -> 
         }
     };
     let key = |value: (Sig<f32>, bool)| value.0.value().copied().unwrap_or(-1.);
+    let query = view.filter.trim();
+    let filtering = !query.is_empty();
+    let hit = |group: &AppGroup| filter(query, group, procs, texts);
 
     let mut rows = Vec::new();
     for (section, id) in [
@@ -235,6 +246,7 @@ pub(crate) fn table(snapshot: Option<&Snapshot>, view: &View, texts: &Texts) -> 
         let mut groups: Vec<&AppGroup> = apps
             .iter()
             .filter(|group| group.section == section)
+            .filter(|group| !filtering || hit(group).is_some())
             .collect();
         if groups.is_empty() {
             continue;
@@ -254,10 +266,12 @@ pub(crate) fn table(snapshot: Option<&Snapshot>, view: &View, texts: &Texts) -> 
             cells: Vec::new(),
             lit: false,
             selected: false,
+            found: None,
         });
         for group in groups {
             let members = group.members.len();
-            let open = view.open.contains(&group.id);
+            // While filtering, every app is closed.
+            let open = !filtering && view.open.contains(&group.id);
             let id = RowRef::App(group.id);
             rows.push(Row {
                 kind: Kind::App,
@@ -271,6 +285,7 @@ pub(crate) fn table(snapshot: Option<&Snapshot>, view: &View, texts: &Texts) -> 
                     .collect(),
                 lit: lit == Some(group.id),
                 selected: view.selected == Some(id),
+                found: hit(group).flatten(),
             });
             if open {
                 let mut members: Vec<&ProcRow> = group
@@ -297,6 +312,7 @@ pub(crate) fn table(snapshot: Option<&Snapshot>, view: &View, texts: &Texts) -> 
                             .collect(),
                         lit: false,
                         selected: view.selected == Some(id),
+                        found: None,
                     });
                 }
             }
@@ -352,6 +368,13 @@ pub(crate) fn table(snapshot: Option<&Snapshot>, view: &View, texts: &Texts) -> 
                 ("size", size(row.ws_private)),
             ],
         ),
+        _ if filtering => text(
+            "processes-found",
+            &[
+                ("count", count(hits(&rows, apps))),
+                ("text", Value::Text(query.to_owned())),
+            ],
+        ),
         _ => {
             let memory: u64 = procs.rows.iter().map(|row| row.ws_private).sum();
             text(
@@ -360,12 +383,80 @@ pub(crate) fn table(snapshot: Option<&Snapshot>, view: &View, texts: &Texts) -> 
             )
         }
     };
+    let total = procs.rows.len();
     Some(Table {
         title,
         name: text("processes-name", &[]),
-        count: text("processes-count", &[("count", count(procs.rows.len()))]),
+        count: if filtering {
+            text(
+                "processes-hits",
+                &[("hits", count(hits(&rows, apps))), ("total", count(total))],
+            )
+        } else {
+            text("processes-count", &[("count", count(total))])
+        },
         heads,
         rows,
+        show_all: filtering.then(|| text("processes-show-all", &[("count", count(total))])),
+    })
+}
+
+/// The processes of the apps in the table.
+fn hits(rows: &[Row], apps: &tasklumen_core::model::AppTable) -> usize {
+    rows.iter()
+        .filter_map(|row| match row.id {
+            Some(RowRef::App(id)) => apps.group(id).map(|group| group.members.len()),
+            _ => None,
+        })
+        .sum()
+}
+
+/// Whether the filter keeps an app: by its name, its publisher, the name of one of its processes
+/// or a PID. `Some(None)`: kept, but its own name does not hold the letters.
+fn filter(
+    query: &str,
+    group: &AppGroup,
+    procs: &tasklumen_core::model::ProcSnapshot,
+    texts: &Texts,
+) -> Option<Option<Range<usize>>> {
+    if query.is_empty() {
+        return Some(None);
+    }
+    if let Some(found) = find(&texts.title(&group.title), query) {
+        return Some(Some(found));
+    }
+    let digits = query.chars().all(|letter| letter.is_ascii_digit());
+    let other = group
+        .publisher
+        .as_deref()
+        .is_some_and(|publisher| find(publisher, query).is_some())
+        || group.members.iter().any(|id| {
+            (digits && id.pid.to_string().starts_with(query))
+                || procs
+                    .get(*id)
+                    .is_some_and(|row| find(&row.name, query).is_some())
+        });
+    other.then_some(None)
+}
+
+/// Where `query` is in `text`, whatever the case of the letters. The range is in bytes of `text`.
+pub(crate) fn find(text: &str, query: &str) -> Option<Range<usize>> {
+    let query: Vec<char> = query.chars().flat_map(char::to_lowercase).collect();
+    if query.is_empty() {
+        return None;
+    }
+    text.char_indices().find_map(|(start, _)| {
+        let mut need = query.as_slice();
+        let mut end = start;
+        for (offset, letter) in text[start..].char_indices() {
+            if need.is_empty() {
+                break;
+            }
+            let lower: Vec<char> = letter.to_lowercase().collect();
+            need = need.strip_prefix(lower.as_slice())?;
+            end = start + offset + letter.len_utf8();
+        }
+        need.is_empty().then_some(start..end)
     })
 }
 
