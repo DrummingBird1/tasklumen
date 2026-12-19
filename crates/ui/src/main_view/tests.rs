@@ -193,7 +193,7 @@ fn performance_turns_with_the_pages_and_keeps_the_device_that_was_open(cx: &mut 
     draw(cx);
     cx.simulate_keystrokes("ctrl-tab");
     draw(cx);
-    assert_eq!(page(cx), crate::Page::Now);
+    assert_eq!(page(cx), crate::Page::Services);
     cx.simulate_keystrokes("ctrl-shift-tab");
     draw(cx);
     assert_eq!(page(cx), crate::Page::Performance(PerfView::Memory));

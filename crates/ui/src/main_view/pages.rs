@@ -18,10 +18,11 @@ use tasklumen_core::model::{
 };
 
 /// The pages that are built. The others join the list when they are.
-pub(super) const PAGES: [(Page, &str); 3] = [
+pub(super) const PAGES: [(Page, &str); 4] = [
     (Page::Now, "nav-now"),
     (Page::Processes, "nav-processes"),
     (Page::Performance(PerfView::Cpu), "nav-performance"),
+    (Page::Services, "nav-services"),
 ];
 
 /// Whether two pages are the same entry of the list: Performance is one, whatever device it shows.
@@ -74,7 +75,7 @@ impl MainView {
         self.show(page);
         let _ = self.close_menu(window, cx);
         window.focus(
-            if page == Page::Processes {
+            if matches!(page, Page::Processes | Page::Services) {
                 &self.table_focus
             } else {
                 &self.focus
@@ -686,7 +687,7 @@ fn found(
 }
 
 /// A small button. The main one is filled with the accent colour; a disabled one does nothing.
-fn button(
+pub(super) fn button(
     id: &'static str,
     label: String,
     enabled: bool,

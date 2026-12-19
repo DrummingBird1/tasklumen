@@ -38,3 +38,6 @@ Nothing has been released yet.
   and the sentence about it, the last minute as a chart with the line from which a rule counts,
   its facts with the reason for each one that cannot be read, the busiest apps, the cores, and the
   memory map. Only the last minute for now: the longer times come with the history.
+- The page Services: every service of Windows by name, with what it does, its state, how it starts
+  and its PID, and a title about the selected one. Start, Stop and Restart are shown but off until
+  the Tasklumen service is connected.

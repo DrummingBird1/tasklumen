@@ -72,6 +72,9 @@ pub struct MainView {
     recent: crate::performance::Recent,
     /// The device that Performance opened last.
     last_perf: PerfView,
+    /// The service selected on Services, by the name Windows uses.
+    service: Option<Arc<str>>,
+    service_scroll: UniformListScrollHandle,
     _news: Task<()>,
     _search: Subscription,
 }
@@ -130,7 +133,7 @@ impl MainView {
         let (focus, table_focus) = (cx.focus_handle(), cx.focus_handle());
         // The content of the first page has the keyboard: on Processes the table.
         window.focus(
-            if started.page == Page::Processes {
+            if matches!(started.page, Page::Processes | Page::Services) {
                 &table_focus
             } else {
                 &focus
@@ -165,6 +168,8 @@ impl MainView {
             scroll: UniformListScrollHandle::new(),
             recent,
             last_perf,
+            service: None,
+            service_scroll: UniformListScrollHandle::new(),
             _news: news,
             _search: typed,
         };
@@ -212,6 +217,7 @@ impl Render for MainView {
                 .processes_page(snapshot, table, &palette, cx)
                 .into_any_element(),
             Page::Performance(view) => self.performance_page(view, snapshot, &palette, window, cx),
+            Page::Services => self.services_page(snapshot, &palette, window, cx),
             _ => self.now_page(snapshot, &palette).into_any_element(),
         };
         v_flex()
@@ -674,6 +680,7 @@ mod keys;
 mod menu;
 mod pages;
 mod performance;
+mod services;
 mod title_bar;
 
 #[cfg(test)]

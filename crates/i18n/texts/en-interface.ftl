@@ -228,6 +228,42 @@ fact-ipv6 = IPv6 address
 fact-graphics-memory = Graphics memory
 fact-fan = Fan
 fact-power = Power
+
+services-title = { $running } of { $count } services are running.
+services-is-running = { $name } is running.
+services-is-stopped = { $name } is stopped.
+services-is-starting = { $name } is starting.
+services-is-stopping = { $name } is stopping.
+services-is-paused = { $name } is paused.
+services-count = { $count ->
+    [one] { $count } service
+   *[other] { $count } services
+}
+services-name = Name
+services-what = What it does
+services-state = State
+services-starts = Starts
+services-pid = PID
+services-start = Start
+services-stop = Stop
+services-restart = Restart
+services-need = Starting and stopping a service needs the Tasklumen service, which this version does not connect yet.
+services-reading = Reading the services…
+services-failed = The services could not be read.
+services-unchanged = Nothing on this PC was changed.
+services-no-pid = There is no PID. This service is not running.
+services-no-description = There is no description. The maker of this service did not write one.
+service-running = Running
+service-stopped = Stopped
+service-starting = Starting…
+service-stopping = Stopping…
+service-paused = Paused
+service-pausing = Pausing…
+service-resuming = Resuming…
+service-start-automatic = Automatic
+service-start-delayed = Automatic, delayed
+service-start-manual = When needed
+service-start-disabled = Turned off
 value-of = { $value } of { $total }
 value-per-second = { $count } per second
 value-active = { $pct } busy

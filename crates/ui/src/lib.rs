@@ -13,6 +13,7 @@ mod main_view;
 mod now;
 mod performance;
 mod processes;
+mod services;
 pub mod theme;
 
 pub use assets::Assets;
