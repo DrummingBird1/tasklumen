@@ -16,7 +16,7 @@ use gpui_kit::{
 };
 use std::sync::Arc;
 pub use tasklumen_core::model::Page;
-use tasklumen_core::model::{Actions, Consumer, ProbeSource, Snapshot};
+use tasklumen_core::model::{Actions, Consumer, PerfView, ProbeSource, Snapshot};
 use tasklumen_i18n::Texts;
 
 /// What the app wants to hear about the start.
@@ -68,6 +68,10 @@ pub struct MainView {
     row_bounds: menu::RowBounds,
     /// Keeps the row with the focus in view.
     scroll: UniformListScrollHandle,
+    /// The last minute, for the charts of Performance (`system.md` 11.2).
+    recent: crate::performance::Recent,
+    /// The device that Performance opened last.
+    last_perf: PerfView,
     _news: Task<()>,
     _search: Subscription,
 }
@@ -100,7 +104,13 @@ impl MainView {
         let news = cx.spawn(async move |this, cx| {
             // One message can stand for several changes: whoever draws looks at the latest.
             while news.recv().await.is_ok() {
-                if this.update(cx, |_, cx| cx.notify()).is_err() {
+                let shown = this.update(cx, |this, cx| {
+                    if let Some(snapshot) = this.source.latest() {
+                        this.recent.push(&snapshot);
+                    }
+                    cx.notify();
+                });
+                if shown.is_err() {
                     break;
                 }
             }
@@ -127,6 +137,14 @@ impl MainView {
             },
             cx,
         );
+        let mut recent = crate::performance::Recent::default();
+        if let Some(snapshot) = source.latest() {
+            recent.push(&snapshot);
+        }
+        let last_perf = match started.page {
+            Page::Performance(view) => view,
+            _ => PerfView::Cpu,
+        };
         let view = Self {
             source,
             texts,
@@ -145,6 +163,8 @@ impl MainView {
             menu_focus: cx.focus_handle(),
             row_bounds: menu::RowBounds::default(),
             scroll: UniformListScrollHandle::new(),
+            recent,
+            last_perf,
             _news: news,
             _search: typed,
         };
@@ -191,6 +211,7 @@ impl Render for MainView {
             Page::Processes => self
                 .processes_page(snapshot, table, &palette, cx)
                 .into_any_element(),
+            Page::Performance(view) => self.performance_page(view, snapshot, &palette, window, cx),
             _ => self.now_page(snapshot, &palette).into_any_element(),
         };
         v_flex()
@@ -652,6 +673,7 @@ fn sentence_of(view: &MainView) -> tasklumen_i18n::Sentence {
 mod keys;
 mod menu;
 mod pages;
+mod performance;
 mod title_bar;
 
 #[cfg(test)]

@@ -64,7 +64,7 @@ impl Measure {
     }
 
     /// The number of an app, and whether some of its processes could not be read.
-    fn of_group(self, group: &AppGroup) -> (Sig<f32>, bool) {
+    pub(crate) fn of_group(self, group: &AppGroup) -> (Sig<f32>, bool) {
         fn of<T: Copy>(sum: &Sum<T>, get: impl Fn(T) -> f32) -> (Sig<f32>, bool) {
             (sum.value.map(get), sum.partial)
         }
@@ -80,7 +80,7 @@ impl Measure {
 
     /// As the table writes it (`system.md` 10.5): memory in GB with two decimals, the others with
     /// one. Something that is not 0 is never written as 0.
-    fn text(self, value: f32) -> String {
+    pub(crate) fn text(self, value: f32) -> String {
         if value <= 0. {
             return "0".to_owned();
         }

@@ -14,12 +14,23 @@ use gpui_kit::{
 };
 use std::rc::Rc;
 use tasklumen_core::model::{
-    Column, ColumnSet, Consumer, Demand, Page, RowRef, SignalSet, Snapshot, Surface,
+    Column, ColumnSet, Consumer, Demand, Page, PerfView, RowRef, SignalSet, Snapshot, Surface,
 };
 
 /// The pages that are built. The others join the list when they are.
-pub(super) const PAGES: [(Page, &str); 2] =
-    [(Page::Now, "nav-now"), (Page::Processes, "nav-processes")];
+pub(super) const PAGES: [(Page, &str); 3] = [
+    (Page::Now, "nav-now"),
+    (Page::Processes, "nav-processes"),
+    (Page::Performance(PerfView::Cpu), "nav-performance"),
+];
+
+/// Whether two pages are the same entry of the list: Performance is one, whatever device it shows.
+pub(super) fn same(a: Page, b: Page) -> bool {
+    match (a, b) {
+        (Page::Performance(_), Page::Performance(_)) => true,
+        _ => a == b,
+    }
+}
 
 /// A row of the table, 32 high (`system.md` 10.5).
 const ROW: f32 = 32.;
@@ -44,7 +55,18 @@ impl MainView {
     /// Opens a page, and tells the probe what it shows from now on.
     pub(super) fn show(&mut self, page: Page) {
         self.page = page;
+        if let Page::Performance(view) = page {
+            self.last_perf = view;
+        }
         self.demand();
+    }
+
+    /// The page an entry of the list opens: Performance opens with the device that was open last.
+    pub(super) fn entry_page(&self, page: Page) -> Page {
+        match page {
+            Page::Performance(_) => Page::Performance(self.last_perf),
+            _ => page,
+        }
     }
 
     /// Opens a page from the list or the keys. Its content gets the keyboard.
@@ -69,6 +91,10 @@ impl MainView {
                 .fold(ColumnSet::of(&[Column::Name]), |set, measure| {
                     set.with(measure.column())
                 }),
+            // "Busiest right now" needs the column of its device.
+            Page::Performance(view) => {
+                ColumnSet::of(&[Column::Name]).with(crate::performance::measure(view).column())
+            }
             _ => ColumnSet::EMPTY,
         };
         let rows = match self.page {
@@ -105,7 +131,7 @@ impl MainView {
             .px(px(8.))
             .gap(px(2.))
             .children(PAGES.into_iter().map(|(page, id)| {
-                let selected = open == page;
+                let selected = same(open, page);
                 let word = self.texts.text(id, &[]).unwrap_or_else(|| id.to_owned());
                 h_flex()
                     .id(id)
@@ -127,7 +153,7 @@ impl MainView {
                     }))
                     .child(word)
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.open_page(page, window, cx);
+                        this.open_page(this.entry_page(page), window, cx);
                     }))
             }))
     }
