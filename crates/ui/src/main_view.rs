@@ -6,7 +6,7 @@ use gpui_kit::{
     AppContext as _, Context, Entity, FocusHandle, FontWeight, HighlightStyle, Hsla,
     InteractiveElement as _, IntoElement, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, StyledText, Subscription, Task, UnderlineStyle,
-    Window,
+    UniformListScrollHandle, Window,
     component::{
         ActiveTheme as _, Theme, h_flex,
         input::{InputEvent, InputState},
@@ -57,12 +57,26 @@ pub struct MainView {
     search: Entity<InputState>,
     /// The window itself, so that its keys work before anything else has the focus.
     focus: FocusHandle,
+    /// The table of Processes, for its keys.
+    table_focus: FocusHandle,
+    /// The question before a task is ended: Enter presses its main button.
+    question_focus: FocusHandle,
+    /// The menu of a row, while it is open, and its keys.
+    menu: Option<menu::Open>,
+    menu_focus: FocusHandle,
+    /// Where the selected row was drawn last.
+    row_bounds: menu::RowBounds,
+    /// Keeps the row with the focus in view.
+    scroll: UniformListScrollHandle,
     _news: Task<()>,
     _search: Subscription,
 }
 
-/// The name under which the keys of the window are bound.
+/// The names under which the keys of the window, of a table and of a question are bound.
 pub(crate) const KEYS: &str = "Tasklumen";
+pub(crate) const TABLE: &str = "Table";
+pub(crate) const QUESTION: &str = "Question";
+pub(crate) use menu::MENU;
 
 impl MainView {
     pub fn new(
@@ -103,8 +117,16 @@ impl MainView {
                 this.filter(value, cx);
             }
         });
-        let focus = cx.focus_handle();
-        window.focus(&focus, cx);
+        let (focus, table_focus) = (cx.focus_handle(), cx.focus_handle());
+        // The content of the first page has the keyboard: on Processes the table.
+        window.focus(
+            if started.page == Page::Processes {
+                &table_focus
+            } else {
+                &focus
+            },
+            cx,
+        );
         let view = Self {
             source,
             texts,
@@ -117,6 +139,12 @@ impl MainView {
             note: None,
             search,
             focus,
+            table_focus,
+            question_focus: cx.focus_handle(),
+            menu: None,
+            menu_focus: cx.focus_handle(),
+            row_bounds: menu::RowBounds::default(),
+            scroll: UniformListScrollHandle::new(),
             _news: news,
             _search: typed,
         };
@@ -127,6 +155,7 @@ impl MainView {
 
 impl Render for MainView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.keep_menu(window, cx);
         let snapshot = self.source.latest();
         let snapshot = snapshot.as_deref();
         if let Some(report) = self.first_frame.take() {
@@ -172,6 +201,9 @@ impl Render for MainView {
                 this.search
                     .update(cx, |search, cx| search.focus(window, cx));
             }))
+            .on_action(cx.listener(Self::next_page))
+            .on_action(cx.listener(Self::previous_page))
+            .on_action(cx.listener(Self::cancel))
             .bg(palette.mica_flat)
             .text_color(palette.ink)
             .child(self.title_bar(snapshot, hits, &palette, window, cx))
@@ -194,6 +226,7 @@ impl Render for MainView {
                             .child(page),
                     ),
             )
+            .children(self.menu(&palette, cx))
     }
 }
 
@@ -616,6 +649,8 @@ fn sentence_of(view: &MainView) -> tasklumen_i18n::Sentence {
     now::sentence(view.source.latest().as_deref(), &view.texts)
 }
 
+mod keys;
+mod menu;
 mod pages;
 mod title_bar;
 

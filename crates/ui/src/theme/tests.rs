@@ -62,3 +62,20 @@ fn every_text_can_be_read_on_its_grounds() {
         assert!(ratio >= 3., "{id}: lit-edge on layer is {ratio:.2}");
     }
 }
+
+#[test]
+fn the_shades_under_the_pointer_are_those_of_the_tokens() {
+    let file: serde_json::Value = serde_json::from_str(super::TOKENS).unwrap();
+    let rule = &file["accentRule"];
+    let pair = |name: &str| {
+        let light = rule[name]["light"].as_f64().unwrap() as f32;
+        let dark = rule[name]["dark"].as_f64().unwrap() as f32;
+        (light, dark)
+    };
+    assert_eq!(pair("hover"), super::HOVER);
+    assert_eq!(pair("press"), super::PRESS);
+    // A menu entry under the pointer can be told from the menu.
+    for palette in &Tokens::get().palettes {
+        assert!(palette.hover_raise != palette.raise, "{}", palette.id);
+    }
+}

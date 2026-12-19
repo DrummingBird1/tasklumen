@@ -1,6 +1,6 @@
 use super::{MainView, Started, sentence_of};
 use gpui_kit::{
-    Entity, TestAppContext, VisualTestContext,
+    Entity, Focusable as _, TestAppContext, VisualTestContext,
     component::{ActiveTheme as _, Theme, ThemeMode},
     test::TestWindowExt as _,
 };
@@ -190,4 +190,236 @@ fn ctrl_f_and_typing_filter_processes_and_escape_clears(cx: &mut TestAppContext)
     cx.simulate_keystrokes("escape");
     draw(cx);
     cx.update(|_, cx| assert_eq!(view.read(cx).table.filter, ""));
+}
+
+#[gpui_kit::test]
+fn the_keys_move_open_copy_and_ask_before_a_task_ends(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    cx.update(crate::init);
+    let source = sim(Story::CpuHog);
+    let (view, cx, _) = open(source.clone(), cx);
+    run_until(&source, 40);
+    view.update(cx, |view, cx| {
+        view.page = crate::Page::Processes;
+        cx.notify();
+    });
+    draw(cx);
+    cx.update(|window, cx| {
+        let focus = view.read(cx).table_focus.clone();
+        window.focus(&focus, cx);
+    });
+    let texts = Texts::english();
+    let rows = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let table = &view.read(cx).table;
+            crate::processes::table(source.latest().as_deref(), table, &texts).unwrap()
+        })
+    };
+    let selected = |cx: &mut VisualTestContext| cx.update(|_, cx| view.read(cx).table.selected);
+    let ids: Vec<RowRef> = rows(cx).rows.iter().filter_map(|row| row.id).collect();
+
+    // Up, down, Home and End move the selection over the rows that can be chosen.
+    cx.simulate_keystrokes("down");
+    assert_eq!(selected(cx), Some(ids[0]));
+    cx.simulate_keystrokes("down down up");
+    assert_eq!(selected(cx), Some(ids[1]));
+    cx.simulate_keystrokes("end");
+    assert_eq!(selected(cx), ids.last().copied());
+    cx.simulate_keystrokes("home");
+    assert_eq!(selected(cx), Some(ids[0]));
+
+    // The arrow to the right opens the app, then goes to its first process; to the left goes
+    // back and closes it.
+    let RowRef::App(first) = ids[0] else {
+        panic!("the first row is an app");
+    };
+    cx.simulate_keystrokes("right");
+    assert!(cx.update(|_, cx| view.read(cx).table.open.contains(&first)));
+    draw(cx);
+    cx.simulate_keystrokes("right");
+    assert!(matches!(selected(cx), Some(RowRef::Process(_))));
+    cx.simulate_keystrokes("left");
+    assert_eq!(selected(cx), Some(ids[0]));
+    cx.simulate_keystrokes("left");
+    assert!(!cx.update(|_, cx| view.read(cx).table.open.contains(&first)));
+
+    // Ctrl+C copies the name and the PID.
+    cx.simulate_keystrokes("ctrl-c");
+    let copied = cx
+        .read_from_clipboard()
+        .and_then(|item| item.text())
+        .unwrap();
+    let name = rows(cx)
+        .rows
+        .iter()
+        .find(|row| row.id == Some(ids[0]))
+        .unwrap()
+        .name
+        .clone();
+    assert!(copied.starts_with(&format!("{name}\t")), "{copied}");
+
+    // Delete only asks; Esc takes the question away and nothing has ended.
+    let hog = source
+        .latest()
+        .and_then(|snapshot| {
+            snapshot.apps.data.value().and_then(|apps| {
+                apps.iter()
+                    .find(|group| texts.title(&group.title) == "Lanternfish Video")
+                    .map(|group| group.id)
+            })
+        })
+        .unwrap();
+    view.update(cx, |view, _| view.table.selected = Some(RowRef::App(hog)));
+    cx.simulate_keystrokes("delete");
+    let asked = cx.update(|_, cx| view.read(cx).question.clone()).unwrap();
+    assert_eq!(asked.name, "Lanternfish Video");
+    assert!(asked.closable);
+    draw(cx);
+    cx.simulate_keystrokes("escape");
+    assert!(cx.update(|_, cx| view.read(cx).question.is_none()));
+    assert_eq!(selected(cx), Some(RowRef::App(hog)));
+
+    // Enter presses the main button, the one that loses nothing: the app is asked to close.
+    cx.simulate_keystrokes("delete");
+    draw(cx);
+    cx.simulate_keystrokes("enter");
+    assert!(cx.update(|_, cx| view.read(cx).question.is_none()));
+    run_until(&source, 42);
+    draw(cx);
+    let names: Vec<String> = rows(cx).rows.iter().map(|row| row.name.clone()).collect();
+    assert!(
+        !names.iter().any(|name| name == "Lanternfish Video"),
+        "{names:?}"
+    );
+}
+
+#[gpui_kit::test]
+fn letters_typed_in_the_table_start_the_filter_and_ctrl_tab_turns_the_page(
+    cx: &mut TestAppContext,
+) {
+    cx.update(gpui_kit::init);
+    cx.update(crate::init);
+    let source = sim(Story::CpuHog);
+    let (view, cx, _) = open(source.clone(), cx);
+    run_until(&source, 40);
+    draw(cx);
+
+    cx.simulate_keystrokes("ctrl-tab");
+    assert_eq!(
+        cx.update(|_, cx| view.read(cx).page),
+        crate::Page::Processes
+    );
+    draw(cx);
+    cx.update(|window, cx| {
+        let focus = view.read(cx).table_focus.clone();
+        window.focus(&focus, cx);
+    });
+    cx.simulate_keystrokes("l a");
+    draw(cx);
+    cx.update(|window, cx| {
+        let view = view.read(cx);
+        assert_eq!(view.table.filter, "la");
+        assert_eq!(view.search.read(cx).value(), "la");
+        assert!(view.search.focus_handle(cx).is_focused(window));
+    });
+    cx.simulate_keystrokes("escape");
+    cx.simulate_keystrokes("ctrl-shift-tab");
+    cx.update(|_, cx| {
+        assert_eq!(view.read(cx).table.filter, "");
+        assert_eq!(view.read(cx).page, crate::Page::Now);
+    });
+}
+
+#[gpui_kit::test]
+fn the_menu_of_a_row_opens_from_the_keys_and_turns_on_efficiency_mode(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    cx.update(crate::init);
+    let source = sim(Story::CpuHog);
+    let (view, cx, _) = open(source.clone(), cx);
+    run_until(&source, 40);
+    let texts = Texts::english();
+    let hog = source
+        .latest()
+        .and_then(|snapshot| {
+            snapshot.apps.data.value().and_then(|apps| {
+                apps.iter()
+                    .find(|group| texts.title(&group.title) == "Lanternfish Video")
+                    .map(|group| group.id)
+            })
+        })
+        .unwrap();
+    view.update(cx, |view, cx| {
+        view.page = crate::Page::Processes;
+        view.select(Some(RowRef::App(hog)));
+        cx.notify();
+    });
+    draw(cx);
+    cx.update(|window, cx| {
+        let focus = view.read(cx).table_focus.clone();
+        window.focus(&focus, cx);
+    });
+
+    // Shift+F10 opens it with the keyboard on the first entry; Esc closes it again.
+    cx.simulate_keystrokes("shift-f10");
+    draw(cx);
+    let chosen = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| view.read(cx).menu.as_ref().map(|menu| menu.chosen))
+    };
+    assert_eq!(chosen(cx), Some(Some(0)));
+    cx.simulate_keystrokes("escape");
+    assert_eq!(chosen(cx), None);
+
+    // Down to "Turn on efficiency mode", past the line, and Enter.
+    cx.simulate_keystrokes("shift-f10");
+    draw(cx);
+    cx.simulate_keystrokes("down down");
+    let entry = cx.update(|_, cx| {
+        let menu = view.read(cx).menu.as_ref().unwrap();
+        super::menu::entry_at(menu.chosen.unwrap())
+    });
+    assert_eq!(entry, Some(super::menu::Entry::Eco));
+    cx.simulate_keystrokes("enter");
+    assert_eq!(chosen(cx), None);
+    run_until(&source, 42);
+    draw(cx);
+    let eco: Vec<_> = source
+        .latest()
+        .and_then(|snapshot| {
+            let apps = snapshot.apps.data.value()?;
+            let procs = snapshot.procs.data.value()?;
+            let group = apps.group(hog)?;
+            Some(
+                group
+                    .members
+                    .iter()
+                    .filter_map(|id| procs.get(*id).map(|row| row.eco))
+                    .collect(),
+            )
+        })
+        .unwrap();
+    // The processes on the screen show it; the others are not read until they are.
+    use tasklumen_core::model::{Eco, Sig};
+    assert!(eco.contains(&Sig::Value(Eco::EfficiencyMode)), "{eco:?}");
+    assert!(!eco.contains(&Sig::Value(Eco::Off)), "{eco:?}");
+
+    // The program file of the row was read after it was selected, and the open menu shows it.
+    cx.simulate_keystrokes("shift-f10");
+    draw(cx);
+    let file = cx.update(|_, cx| view.read(cx).menu.as_ref().unwrap().offer.file.clone());
+    assert!(
+        file.as_ref().is_some_and(|file| file.ends_with(".exe")),
+        "{file:?}"
+    );
+    cx.simulate_keystrokes("escape");
+
+    // The menu now offers to turn it off, and "End task" opens the question.
+    cx.simulate_keystrokes("shift-f10");
+    draw(cx);
+    let word = cx.update(|_, cx| {
+        let menu = view.read(cx).menu.as_ref().unwrap();
+        menu.offer.eco_on
+    });
+    assert!(!word);
+    cx.simulate_keystrokes("down enter");
+    assert!(cx.update(|_, cx| view.read(cx).question.is_some()));
 }

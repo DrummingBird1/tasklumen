@@ -1,6 +1,6 @@
 //! The colours, type and sizes of `tokens.json`, the only source of these values (`system.md` 3).
 
-use gpui_kit::{FontWeight, Hsla, Pixels, px};
+use gpui_kit::{FontWeight, Hsla, Pixels, Rgba, px};
 use serde::Deserialize;
 use std::{collections::BTreeMap, sync::OnceLock};
 
@@ -34,6 +34,30 @@ pub struct Palette {
     pub tile_3: Hsla,
     pub critical: Hsla,
     pub shadow: Hsla,
+    /// Derived (`system.md` 3.2): under the pointer, and pressed, on `layer`.
+    pub hover: Hsla,
+    pub press: Hsla,
+    /// The same in menus, on `raise`.
+    pub hover_raise: Hsla,
+    pub press_raise: Hsla,
+}
+
+/// How much `ink` lies over the ground under the pointer and when pressed, light and dark
+/// (`tokens.json`, `accentRule`).
+pub(crate) const HOVER: (f32, f32) = (0.06, 0.08);
+pub(crate) const PRESS: (f32, f32) = (0.1, 0.05);
+
+/// `b` with opacity `t` over `a`, in sRGB.
+pub(crate) fn mix(a: Hsla, b: Hsla, t: f32) -> Hsla {
+    let (a, b) = (Rgba::from(a), Rgba::from(b));
+    let over = |a: f32, b: f32| a + (b - a) * t;
+    Rgba {
+        r: over(a.r, b.r),
+        g: over(a.g, b.g),
+        b: over(a.b, b.b),
+        a: 1.,
+    }
+    .into()
 }
 
 /// How a kind of text looks.
@@ -166,7 +190,14 @@ fn leak(text: &str) -> &'static str {
 /// `None` for a theme that takes its colours from Windows.
 fn palette(id: &'static str, entry: &ThemeEntry) -> Option<Palette> {
     let role = |name: &str| colour(entry.roles.get(name)?.as_str()?);
+    let dark = entry.mode == "dark";
+    let pick = |(light, dark_value): (f32, f32)| if dark { dark_value } else { light };
+    let (ink, layer, raise) = (role("ink")?, role("layer")?, role("raise")?);
     Some(Palette {
+        hover: mix(layer, ink, pick(HOVER)),
+        press: mix(layer, ink, pick(PRESS)),
+        hover_raise: mix(raise, ink, pick(HOVER)),
+        press_raise: mix(raise, ink, pick(PRESS)),
         id,
         dark: entry.mode == "dark",
         accent: colour(&entry.accent)?,

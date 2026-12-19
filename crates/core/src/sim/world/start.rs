@@ -375,6 +375,7 @@ impl World {
             noise,
             usual_priority: new.priority,
             low: false,
+            eco: false,
             suspended: false,
             usual,
             private: usual,

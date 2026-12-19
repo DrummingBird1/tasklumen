@@ -158,6 +158,8 @@ end-text-many = They cannot ask you to save. Unsaved work is lost.
 end-text-windows = This is part of Windows. Windows may stop working or restart.
 end-cancel = Cancel
 end-failed = { $app } could not be ended. Windows does not allow this.
+efficiency-failed = Efficiency mode of { $app } could not be changed. Windows does not allow this.
+file-failed = The program file of { $app } could not be shown.
 
 ## A value that cannot be read: a dash, and these words on hover, on focus and for the screen reader
 

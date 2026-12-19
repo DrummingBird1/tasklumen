@@ -32,6 +32,9 @@ pub(crate) struct Args {
     pub(crate) demo: Option<Story>,
     /// `--page processes`: the page that opens first. The tray and the launcher ask for one.
     pub(crate) page: Page,
+    /// `--demo-keys "down shift-f10"`: keys that the demo presses by itself once its data is on
+    /// the screen, for pictures of what they open. Only with `--demo`: it never acts on this PC.
+    pub(crate) demo_keys: Option<&'static str>,
 }
 
 /// Where the window gets its data.
@@ -42,6 +45,7 @@ pub(crate) enum Source {
 
 const DEMO: &str = "--demo";
 const PAGE: &str = "--page";
+const DEMO_KEYS: &str = "--demo-keys";
 
 fn page(name: &str) -> Option<Page> {
     match name {
@@ -75,6 +79,12 @@ impl Args {
                     parsed.page = page;
                     args.next();
                 }
+            } else if word == DEMO_KEYS {
+                if let Some(keys) = args.peek().and_then(|next| next.to_str()) {
+                    // Once per start, a few words.
+                    parsed.demo_keys = Some(Box::leak(keys.to_owned().into_boxed_str()));
+                    args.next();
+                }
             } else if word == DEMO {
                 parsed.demo = args.peek().and_then(|next| story(next.to_str()?));
                 if parsed.demo.is_some() {
@@ -86,6 +96,9 @@ impl Args {
                     args.next();
                 }
             }
+        }
+        if parsed.demo.is_none() {
+            parsed.demo_keys = None;
         }
         parsed
     }
@@ -127,7 +140,7 @@ pub(crate) fn run() {
     // Without a graphics session at first, because a failure to create one then is an error that
     // can be handled. The default start panics.
     let app = gpui_kit::application()
-        .with_assets(gpui_kit::assets::Assets)
+        .with_assets(tasklumen_ui::Assets)
         .with_quit_mode(QuitMode::LastWindowClosed)
         .with_windowing(WindowingRequest::Headless);
     marks::reached(Mark::Platform);
@@ -193,5 +206,9 @@ mod tests {
         );
         assert_eq!(parse(&["--demo", "nothing"]), Args::default());
         assert_eq!(parse(&["--page", "processes"]).page, super::Page::Processes);
+        // Keys are pressed only in a demo.
+        assert_eq!(parse(&["--demo-keys", "down"]).demo_keys, None);
+        let demo = parse(&["--demo", "calm", "--demo-keys", "down shift-f10"]);
+        assert_eq!(demo.demo_keys, Some("down shift-f10"));
     }
 }

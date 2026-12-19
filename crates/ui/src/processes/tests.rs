@@ -1,4 +1,4 @@
-use super::{Kind, Measure, View, find, table, target};
+use super::{Kind, Measure, View, find, offer, table, target};
 use tasklumen_core::model::{Actions, Mono, ProbeSource, RowRef, Section};
 use tasklumen_core::sim::{SimProbe, Story};
 use tasklumen_i18n::Texts;
@@ -176,4 +176,54 @@ fn the_filter_keeps_the_apps_that_match_and_counts_their_processes() {
     let nothing = table(Some(snapshot), &view, &texts).unwrap();
     assert!(nothing.rows.is_empty());
     assert_eq!(nothing.title, "Nothing matches \u{201c}zzqx\u{201d}.");
+}
+
+#[test]
+fn the_menu_offers_what_can_be_done_and_the_tree_of_what_an_app_started() {
+    let texts = Texts::english();
+    let source = after(Story::CpuHog, 40);
+    let snapshot = source.latest();
+    let snapshot = snapshot.as_deref();
+    let apps = snapshot.unwrap().apps.data.value().unwrap();
+    let procs = snapshot.unwrap().procs.data.value().unwrap();
+
+    let hog = apps
+        .iter()
+        .find(|group| texts.title(&group.title) == "Lanternfish Video")
+        .unwrap();
+    let menu = offer(snapshot, RowRef::App(hog.id), &texts).unwrap();
+    assert!(menu.target.closable);
+    assert_eq!(menu.copy, format!("Lanternfish Video\t{}", hog.lead.pid));
+    assert!(menu.eco_on);
+    assert_eq!(menu.eco.len(), hog.members.len());
+
+    // A part of Windows has no efficiency mode from here.
+    let windows = apps
+        .iter()
+        .find(|group| group.section == Section::Windows)
+        .unwrap();
+    let menu = offer(snapshot, RowRef::App(windows.id), &texts).unwrap();
+    assert!(menu.eco.is_empty());
+
+    // Every tree ends with the app itself, and each process in it was started by one before.
+    let mut trees = 0;
+    for group in apps.iter() {
+        let menu = offer(snapshot, RowRef::App(group.id), &texts).unwrap();
+        let Some(tree) = menu.tree else {
+            continue;
+        };
+        trees += 1;
+        let (started, own) = tree.ids.split_at(tree.ids.len() - menu.target.ids.len());
+        assert_eq!(own, menu.target.ids.as_slice());
+        assert!(!started.is_empty());
+        for (at, id) in started.iter().enumerate() {
+            let parent = procs.get(*id).and_then(|row| row.parent).unwrap();
+            assert!(
+                own.contains(&parent) || started[at + 1..].contains(&parent),
+                "{} started by one that ends later",
+                texts.title(&group.title)
+            );
+        }
+    }
+    assert!(trees > 0, "no app of the story started another one");
 }
