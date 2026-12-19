@@ -24,6 +24,9 @@ pub(crate) struct HistoryGroup {
     /// Paused: the row offers "Go on" instead of the two lengths of a pause.
     pub(crate) paused: bool,
     pub(crate) can_pause: bool,
+    /// "Save a copy", or how the last copy went.
+    pub(crate) copy: Row,
+    pub(crate) can_copy: bool,
     pub(crate) delete: Row,
     /// The buttons of "Keep for" and of "Delete history" work.
     pub(crate) can_change: bool,
@@ -35,6 +38,22 @@ pub(crate) struct HistoryGroup {
 pub(crate) enum Ask {
     TurnOff,
     Delete(Deletion),
+}
+
+/// How the last "Save a copy" went.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Copying {
+    #[default]
+    Idle,
+    /// The dialog of Windows is open.
+    Choosing,
+    Saving,
+    /// The name of the file, and whether it is a table.
+    Saved(String, bool),
+    /// The history has nothing yet.
+    Empty,
+    /// What Windows said.
+    Failed(String),
 }
 
 /// What the row "Pause the history" offers.
@@ -83,8 +102,26 @@ pub(crate) fn history(
     state: &HistoryState,
     now: Option<i64>,
     utc_offset_s: i64,
+    copying: &Copying,
     texts: &Texts,
 ) -> HistoryGroup {
+    let copy = match copying {
+        Copying::Idle | Copying::Choosing => word(texts, "settings-copy-text"),
+        Copying::Saving => word(texts, "settings-copy-saving"),
+        Copying::Saved(file, table) => {
+            let id = if *table {
+                "settings-copy-saved-table"
+            } else {
+                "settings-copy-saved"
+            };
+            let args = [("file", Value::Text(file.clone()))];
+            texts.text(id, &args).unwrap_or_default()
+        }
+        Copying::Empty => word(texts, "settings-copy-empty"),
+        Copying::Failed(why) => texts
+            .text("settings-copy-failed", &[("why", Value::Text(why.clone()))])
+            .unwrap_or_default(),
+    };
     let keep_text = match state.file_bytes {
         Some(bytes) => texts
             .text(
@@ -143,6 +180,13 @@ pub(crate) fn history(
         },
         paused: until.is_some(),
         can_pause: state.keep && now.is_some(),
+        copy: Row {
+            name: word(texts, "settings-copy"),
+            text: copy,
+        },
+        can_copy: state.keep
+            && now.is_some()
+            && !matches!(copying, Copying::Choosing | Copying::Saving),
         delete: Row {
             name: word(texts, "settings-delete"),
             text: word(texts, deleting),
@@ -196,48 +240,89 @@ mod tests {
     const NOW: i64 = 1_766_000_000 / DAY * DAY + 14 * HOUR + 32 * 60;
 
     #[test]
+    fn the_copy_says_how_it_went() {
+        let texts = texts();
+        let state = HistoryState::default();
+        let row = |copying| history(&state, Some(NOW), 0, &copying, &texts);
+        let idle = row(Copying::Idle);
+        assert_eq!(idle.copy.name, "Save a copy");
+        assert_eq!(
+            idle.copy.text,
+            "A file for a table or a program. It goes only where you save it."
+        );
+        assert!(idle.can_copy);
+        assert!(!row(Copying::Choosing).can_copy && !row(Copying::Saving).can_copy);
+        assert_eq!(
+            row(Copying::Saved("h.json".into(), false)).copy.text,
+            "Saved as h.json."
+        );
+        let table = row(Copying::Saved("h.csv".into(), true)).copy.text;
+        assert!(
+            table.starts_with("Saved as h.csv. A name that ends in .json"),
+            "{table}"
+        );
+        assert_eq!(
+            row(Copying::Failed("Access is denied.".into())).copy.text,
+            "The copy was not saved: Access is denied."
+        );
+        assert_eq!(
+            row(Copying::Empty).copy.text,
+            "Nothing has been recorded yet."
+        );
+        let off = HistoryState {
+            keep: false,
+            ..HistoryState::default()
+        };
+        assert!(!history(&off, Some(NOW), 0, &Copying::Idle, &texts).can_copy);
+    }
+
+    #[test]
     fn a_pause_says_until_when_and_ends_by_itself() {
         let texts = texts();
         let mut state = HistoryState::default();
-        let group = history(&state, Some(NOW), 0, &texts);
+        let group = history(&state, Some(NOW), 0, &Copying::Idle, &texts);
         assert_eq!(group.pause.name, "Pause the history");
         assert_eq!(
             group.pause.text,
             "Nothing is recorded until then. Look back shows a gap."
         );
         assert!(group.can_pause && !group.paused);
-        assert!(!history(&state, None, 0, &texts).can_pause, "no time yet");
+        assert!(
+            !history(&state, None, 0, &Copying::Idle, &texts).can_pause,
+            "no time yet"
+        );
 
         state.paused_until = Some(an_hour_from(NOW));
-        let group = history(&state, Some(NOW), 0, &texts);
+        let group = history(&state, Some(NOW), 0, &Copying::Idle, &texts);
         assert!(group.paused);
         assert_eq!(group.pause.name, "The history is paused until 15:32");
         // Two hours east of UTC it is 17:32 there.
-        let east = history(&state, Some(NOW), 2 * HOUR, &texts);
+        let east = history(&state, Some(NOW), 2 * HOUR, &Copying::Idle, &texts);
         assert_eq!(east.pause.name, "The history is paused until 17:32");
 
         state.paused_until = Some(tomorrow_from(NOW, 0));
         assert_eq!(state.paused_until, Some(NOW - NOW % DAY + DAY));
-        let group = history(&state, Some(NOW), 0, &texts);
+        let group = history(&state, Some(NOW), 0, &Copying::Idle, &texts);
         assert_eq!(group.pause.name, "The history is paused until tomorrow");
         // Where it is 1:32 already, tomorrow begins in 22 hours 28 minutes.
         assert_eq!(tomorrow_from(NOW, 11 * HOUR), NOW + 22 * HOUR + 28 * 60);
 
         // Its end has come, or the history is off: nothing is paused.
-        let later = history(&state, Some(NOW + DAY), 0, &texts);
+        let later = history(&state, Some(NOW + DAY), 0, &Copying::Idle, &texts);
         assert!(!later.paused);
         assert_eq!(later.pause.name, "Pause the history");
         state.keep = false;
-        let off = history(&state, Some(NOW), 0, &texts);
+        let off = history(&state, Some(NOW), 0, &Copying::Idle, &texts);
         assert!(!off.paused && !off.can_pause);
     }
+
     #[test]
     fn the_group_says_how_large_the_file_is_and_what_is_chosen() {
         let state = HistoryState {
             file_bytes: Some(15 * 1024 * 1024),
             ..HistoryState::default()
         };
-        let group = history(&state, Some(NOW), 0, &texts());
+        let group = history(&state, Some(NOW), 0, &Copying::Idle, &texts());
         assert_eq!(group.title, "History");
         assert_eq!(group.keep.name, "Keep a history on this PC");
         assert!(group.on && group.can_change && group.can_delete);
@@ -267,7 +352,7 @@ mod tests {
             keep: false,
             ..HistoryState::default()
         };
-        let group = history(&state, Some(NOW), 0, &texts());
+        let group = history(&state, Some(NOW), 0, &Copying::Idle, &texts());
         assert!(!group.on && !group.can_change && !group.can_delete);
         assert!(!group.keep_for.text.contains("MB"));
         assert_eq!(group.delete.text, "There is no history while it is off.");
@@ -279,11 +364,11 @@ mod tests {
             erasing: Erasing::Running,
             ..HistoryState::default()
         };
-        let group = history(&state, Some(NOW), 0, &texts());
+        let group = history(&state, Some(NOW), 0, &Copying::Idle, &texts());
         assert!(!group.can_delete);
         assert_eq!(group.delete.text, "The deletion is still being finished.");
         state.erasing = Erasing::Done;
-        let group = history(&state, Some(NOW), 0, &texts());
+        let group = history(&state, Some(NOW), 0, &Copying::Idle, &texts());
         assert!(group.can_delete);
         assert_eq!(group.delete.text, "History deleted.");
     }

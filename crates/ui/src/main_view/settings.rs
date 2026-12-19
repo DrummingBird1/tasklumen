@@ -6,11 +6,12 @@ use super::{
     pages::{M, button, button_face},
 };
 use crate::{
-    settings::{self, Ask, Pause, Row},
+    copy,
+    settings::{self, Ask, Copying, Pause, Row},
     theme::{Palette, Tokens, TypeRole},
 };
 use gpui_kit::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _,
+    AnyElement, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, Window,
     assets::IconName,
     component::{Icon, h_flex, v_flex},
@@ -161,7 +162,8 @@ impl MainView {
         let (title, body) = (tokens.role("title"), tokens.role("body"));
         let state = self.history.state();
         let now = self.source.latest().map(|snapshot| snapshot.unix_s);
-        let group = settings::history(&state, now, (self.utc_offset)(), &self.texts);
+        let offset = (self.utc_offset)();
+        let group = settings::history(&state, now, offset, &self.copying, &self.texts);
         let word = |id: &str| self.texts.text(id, &[]).unwrap_or_else(|| id.to_owned());
         let width = (f32::from(window.viewport_size().width) - 184. - M - R).clamp(240., COLUMN);
 
@@ -222,6 +224,19 @@ impl MainView {
             } else {
                 vec![hour.into_any_element(), tomorrow.into_any_element()]
             }
+        };
+        let save = button(
+            "settings-copy",
+            word("settings-copy-button"),
+            group.can_copy,
+            false,
+            palette,
+        );
+        let save = if group.can_copy {
+            save.on_click(cx.listener(|this, _, _, cx| this.save_copy(cx)))
+                .into_any_element()
+        } else {
+            save.into_any_element()
         };
         let usable = group.can_delete;
         let ask = |deletion: Deletion| {
@@ -299,6 +314,7 @@ impl MainView {
                         h_flex().gap(px(8.)).children(pausing).into_any_element(),
                         palette,
                     ))
+                    .child(row(&group.copy, false, save, palette))
                     .child(row(
                         &group.delete,
                         false,
@@ -328,6 +344,71 @@ impl MainView {
         self.look_back.wanted = true;
         self.now_hour.wanted = true;
         cx.notify();
+    }
+
+    /// "Save a copy": Windows asks where, then the copy is read and written on another thread.
+    pub(super) fn save_copy(&mut self, cx: &mut Context<Self>) {
+        let Some(now) = self.source.latest().map(|snapshot| snapshot.unix_s) else {
+            return;
+        };
+        if matches!(self.copying, Copying::Choosing | Copying::Saving) {
+            return;
+        }
+        let offset = (self.utc_offset)();
+        let name = copy::suggested_name(now, offset);
+        let chosen = cx.prompt_for_new_path(std::path::Path::new(""), Some(&name));
+        self.copying = Copying::Choosing;
+        cx.notify();
+        let (history, texts, save) = (self.history.clone(), self.texts.clone(), self.save_file);
+        cx.spawn(async move |this, cx| {
+            let path = match chosen.await {
+                Ok(Ok(Some(path))) => path,
+                Ok(Err(error)) => {
+                    let _ = this.update(cx, |this, cx| {
+                        this.copying = Copying::Failed(error.to_string());
+                        cx.notify();
+                    });
+                    return;
+                }
+                _ => {
+                    let _ = this.update(cx, |this, cx| {
+                        this.copying = Copying::Idle;
+                        cx.notify();
+                    });
+                    return;
+                }
+            };
+            let _ = this.update(cx, |this, cx| {
+                this.copying = Copying::Saving;
+                cx.notify();
+            });
+            let done = cx
+                .background_spawn(async move {
+                    let kept = copy::read(&*history, now);
+                    if kept.is_empty() {
+                        return Copying::Empty;
+                    }
+                    let format = copy::Format::of(&path);
+                    let text = match format {
+                        copy::Format::Table => copy::table(&kept, offset, &texts),
+                        copy::Format::Program => copy::program(&kept, now, offset, &texts),
+                    };
+                    let file = path.file_name().map_or_else(
+                        || path.display().to_string(),
+                        |name| name.to_string_lossy().into_owned(),
+                    );
+                    match save(&path, text.as_bytes()) {
+                        Ok(()) => Copying::Saved(file, format == copy::Format::Table),
+                        Err(error) => Copying::Failed(error.to_string()),
+                    }
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.copying = done;
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// Opens the question before history is deleted. Its main button keeps everything.

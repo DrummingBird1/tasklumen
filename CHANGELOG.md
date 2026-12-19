@@ -33,6 +33,10 @@ All notable changes are listed here. The format follows
 - Settings can pause the history for an hour or until tomorrow. Nothing is recorded meanwhile,
   Look back shows the gap as "The history was paused", and the row says until when, with "Go on".
   The pause lasts when Tasklumen starts again, and ends by itself.
+- "Save a copy" in Settings writes the history to a file the user chooses, and nowhere else. It
+  is a table (CSV) with a row for each minute of the last 7 days and each 5 minutes before, with
+  what was found then. A name that ends in .json gets everything for a program: the readings, the
+  findings with what Tasklumen said, the gaps and why, and what each app used on each day.
 
 ### Changed
 

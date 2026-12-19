@@ -36,12 +36,23 @@ fn open_with(
         settled: Box::new(move |gate| settled.borrow_mut().push(format!("{gate:?}"))),
         page: crate::Page::Now,
         utc_offset: || 0,
+        save_file,
     };
     let texts = Arc::new(Texts::english());
     let (view, cx) = cx.add_window_view(|window, cx| {
         MainView::new(source.clone(), source, history, texts, started, window, cx)
     });
     (view, cx, reports)
+}
+
+/// What the view wrote: no test writes to the disk.
+static SAVED: std::sync::Mutex<Vec<(std::path::PathBuf, String)>> =
+    std::sync::Mutex::new(Vec::new());
+
+fn save_file(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    let text = String::from_utf8_lossy(bytes).into_owned();
+    SAVED.lock().unwrap().push((path.to_owned(), text));
+    Ok(())
 }
 
 fn draw(cx: &mut VisualTestContext) {
@@ -562,6 +573,56 @@ fn the_calm_page_shows_the_last_hour_and_look_back_opens_from_it(cx: &mut TestAp
     assert_eq!(page(cx), crate::Page::LookBack);
     cx.simulate_keystrokes("alt-left");
     assert_eq!(page(cx), crate::Page::Now);
+}
+
+#[gpui_kit::test]
+fn a_copy_goes_only_where_the_user_saves_it(cx: &mut TestAppContext) {
+    use crate::settings::Copying;
+    cx.update(gpui_kit::init);
+    cx.update(crate::init);
+    let source = sim(Story::Calm);
+    let history = Arc::new(NoFile::with_past(MemStore::with_past(source.past())));
+    let (view, cx, _) = open_with(source.clone(), history, cx);
+    run_until(&source, 5);
+    draw(cx);
+    let copying = |cx: &mut VisualTestContext| cx.update(|_, cx| view.read(cx).copying.clone());
+    let save = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| view.update(cx, |view, cx| view.save_copy(cx)));
+        draw(cx);
+    };
+    let written = || SAVED.lock().unwrap().len();
+
+    // "Cancel" in the dialog of Windows writes nothing.
+    let before = written();
+    save(cx);
+    assert_eq!(copying(cx), Copying::Choosing);
+    assert!(cx.did_prompt_for_new_path());
+    cx.simulate_new_path_selection(|_| None);
+    draw(cx);
+    assert_eq!(copying(cx), Copying::Idle);
+    assert_eq!(written(), before);
+
+    // A name that ends in .json gets everything, for a program.
+    save(cx);
+    let file = std::path::PathBuf::from("C:/copies/history.json");
+    cx.simulate_new_path_selection(|_| Some(file.clone()));
+    draw(cx);
+    assert_eq!(copying(cx), Copying::Saved("history.json".into(), false));
+    let saved = SAVED.lock().unwrap().clone();
+    let (path, text) = saved.iter().rfind(|(path, _)| *path == file).unwrap();
+    assert_eq!(*path, file);
+    let all: serde_json::Value = serde_json::from_str(text).unwrap();
+    assert_eq!(all["format"], "tasklumen-history");
+
+    // Any other name gets a table.
+    save(cx);
+    let table = std::path::PathBuf::from("C:/copies/history.csv");
+    cx.simulate_new_path_selection(|_| Some(table.clone()));
+    draw(cx);
+    assert_eq!(copying(cx), Copying::Saved("history.csv".into(), true));
+    let saved = SAVED.lock().unwrap().clone();
+    let (_, text) = saved.iter().rfind(|(path, _)| *path == table).unwrap();
+    assert!(text.starts_with("time,"), "{}", &text[..40]);
 }
 
 #[gpui_kit::test]
