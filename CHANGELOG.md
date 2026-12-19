@@ -38,3 +38,6 @@ Nothing has been released yet.
   and the sentence about it, the last minute as a chart with the line from which a rule counts,
   its facts with the reason for each one that cannot be read, the busiest apps, the cores, and the
   memory map. Only the last minute for now: the longer times come with the history.
+- Setup and the portable ZIP for x64 and ARM64, each with the licenses of Tasklumen and of the
+  libraries inside it. Setup installs for everybody on the PC; an install for one user only comes
+  when the app can remove that copy again.

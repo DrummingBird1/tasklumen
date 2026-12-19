@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Tasklumen: licenses of other projects</title>
+<style>
+  body { font-family: "Segoe UI", system-ui, sans-serif; line-height: 1.5; max-width: 60rem; margin: 0 auto; padding: 1rem; }
+  pre { white-space: pre-wrap; font-size: 0.85rem; padding: 1rem; border: 1px solid #8884; border-radius: 0.5rem; }
+  li { margin: 0.2rem 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Licenses of other projects</h1>
+<p>Tasklumen is licensed under the MIT license or the Apache License 2.0, whichever you prefer: see
+license-mit.txt and license-apache.txt beside this file. Its programs are built with the following
+libraries, under these licenses. Two of them, gpui-fast-d3d11 and gpui-fast-windows, are changed copies; the
+changes are in the vendor folder of the source code.</p>
+<h2>Overview</h2>
+<ul>
+{{#each overview}}
+  <li><a href="#{{id}}">{{name}}</a> ({{count}})</li>
+{{/each}}
+</ul>
+<h2>License texts</h2>
+{{#each licenses}}
+<section>
+  <h3 id="{{id}}">{{name}}</h3>
+  <p>Used by:</p>
+  <ul>
+  {{#each used_by}}
+    <li><a href="{{#if crate.repository}}{{crate.repository}}{{else}}https://crates.io/crates/{{crate.name}}{{/if}}">{{crate.name}} {{crate.version}}</a></li>
+  {{/each}}
+  </ul>
+  <pre>{{text}}</pre>
+</section>
+{{/each}}
+</main>
+</body>
+</html>
