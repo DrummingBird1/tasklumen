@@ -367,6 +367,16 @@ settings-pause-tomorrow = Until tomorrow
 settings-paused = The history is paused until { $time }
 settings-paused-tomorrow = The history is paused until tomorrow
 settings-go-on = Go on
+settings-copy = Save a copy
+settings-copy-text = A file for a table or a program. It goes only where you save it.
+settings-copy-button = Save
+settings-copy-saving = Saving the copy…
+# { $file } is the name of the file, without its folder.
+settings-copy-saved = Saved as { $file }.
+settings-copy-saved-table = Saved as { $file }. A name that ends in .json saves everything, for a program.
+settings-copy-empty = Nothing has been recorded yet.
+# { $why } is what Windows said.
+settings-copy-failed = The copy was not saved: { $why }
 settings-delete = Delete history
 settings-delete-text = Deleted history cannot be brought back.
 settings-delete-off = There is no history while it is off.

@@ -10,6 +10,7 @@ pub use gpui_kit;
 
 mod app_history;
 mod assets;
+mod copy;
 mod details;
 mod look_back;
 mod main_view;

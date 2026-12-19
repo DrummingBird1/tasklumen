@@ -31,6 +31,9 @@ pub struct Started {
     pub page: Page,
     /// Seconds from UTC to the time of this PC now, for the times that Users shows.
     pub utc_offset: fn() -> i64,
+    /// Writes a file that the user chose, such as a copy of the history. The view itself writes
+    /// nothing.
+    pub save_file: fn(&std::path::Path, &[u8]) -> std::io::Result<()>,
 }
 
 /// Why the start is settled.
@@ -94,6 +97,9 @@ pub struct MainView {
     look_back: crate::look_back::Asked,
     /// The last hour on the calm page Now.
     now_hour: crate::look_back::Asked,
+    /// How the last "Save a copy" went.
+    copying: crate::settings::Copying,
+    save_file: fn(&std::path::Path, &[u8]) -> std::io::Result<()>,
     /// What Settings changes of the history, and what App history reads of it.
     history: Arc<dyn HistoryControl>,
     /// The question before history is deleted.
@@ -211,6 +217,8 @@ impl MainView {
             details_top: 0,
             users: crate::users::View::default(),
             utc_offset: started.utc_offset,
+            copying: crate::settings::Copying::Idle,
+            save_file: started.save_file,
             startup: crate::startup_apps::Asked::default(),
             app_history: crate::app_history::Asked::default(),
             look_back: crate::look_back::Asked::default(),

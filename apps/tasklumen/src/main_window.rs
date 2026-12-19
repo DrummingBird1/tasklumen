@@ -129,6 +129,8 @@ pub(crate) async fn open(
                 }),
                 page: first_page,
                 utc_offset,
+                // Where the user chose in the dialog of Windows; never anywhere else.
+                save_file: |path, bytes| std::fs::write(path, bytes),
                 settled: Box::new(move |_| {
                     marks::reached(Mark::GateFrame);
                     settle();

@@ -265,7 +265,7 @@ fn date(unix_s: i64, utc_offset_s: i64, texts: &Texts) -> String {
 }
 
 /// The end of a finding: stored, or the end of its run, or up to when there is data.
-fn end_of(verdict: &StoredVerdict, answer: &LookBack) -> i64 {
+pub(crate) fn end_of(verdict: &StoredVerdict, answer: &LookBack) -> i64 {
     if let Some(end) = verdict.t_end {
         return end.max(verdict.t_start);
     }
@@ -276,7 +276,7 @@ fn end_of(verdict: &StoredVerdict, answer: &LookBack) -> i64 {
 }
 
 /// The short title of a finding with its app (`proof.md` 8).
-fn short_title(verdict: &StoredVerdict, texts: &Texts) -> String {
+pub(crate) fn short_title(verdict: &StoredVerdict, texts: &Texts) -> String {
     let what = texts
         .marked(verdict.variant.short().name(), &verdict.args)
         .plain();
@@ -296,7 +296,7 @@ fn short_title(verdict: &StoredVerdict, texts: &Texts) -> String {
 }
 
 /// The values of the sentence, with its app again.
-fn args_of(verdict: &StoredVerdict) -> Args {
+pub(crate) fn args_of(verdict: &StoredVerdict) -> Args {
     let app = verdict.app.as_ref().map(|(key, name)| {
         let app = Arg::App {
             group: GroupId(0),
