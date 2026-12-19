@@ -20,6 +20,10 @@ const FOR_ALL: usize = 0;
 /// `tasklumen.exe --uninstall`, which the app does not have. Until it does the page offers only the
 /// copy for everybody. `--user` on the command line still makes the other one.
 const OFFERS_COPY_FOR_ME: bool = false;
+/// The app does not look for new versions yet, so setup does not ask whether it may and writes no
+/// answer. A first install asks only once: when the check comes, the app asks those who were never
+/// asked.
+const ASKS_ABOUT_UPDATES: bool = false;
 
 pub enum Decision {
     /// The user has closed the window.
@@ -87,13 +91,14 @@ pub fn decide(
         buttons: &buttons,
         can_cancel: true,
         // Nobody is asked twice.
-        check_box: installed.is_none().then_some((texts.update_check, true)),
+        check_box: (installed.is_none() && ASKS_ABOUT_UPDATES)
+            .then_some((texts.update_check, true)),
         ..Page::new(texts, &head, &text)
     };
     let first = First {
         program,
         is_elevated,
-        update_check: Cell::new(installed.is_none().then_some(true)),
+        update_check: Cell::new((installed.is_none() && ASKS_ABOUT_UPDATES).then_some(true)),
         is_asking: Cell::new(false),
         elsewhere: RefCell::default(),
     };

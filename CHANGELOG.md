@@ -6,7 +6,12 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
-Nothing has been released yet.
+## [0.1.0-beta.1] - 2026-12-19
+
+The first public beta: the Now screen and six of the pages of Task Manager. App history, the tray,
+the widget, the command palette, other languages and updates that install themselves come in later
+versions; the [roadmap](https://github.com/solvaris-studio/tasklumen/blob/main/ROADMAP.md) has the
+order.
 
 ### Added
 
@@ -52,4 +57,7 @@ Nothing has been released yet.
   the page opens. The switches are shown but off for now.
 - Setup and the portable ZIP for x64 and ARM64, each with the licenses of Tasklumen and of the
   libraries inside it. Setup installs for everybody on the PC; an install for one user only comes
-  when the app can remove that copy again.
+  when the app can remove that copy again. It does not ask about updates yet, because the app does
+  not look for them yet.
+- `--page-bench` turns every page twice with Ctrl+Tab once real data is on the screen, and prints
+  how long each change took until its frame was drawn.

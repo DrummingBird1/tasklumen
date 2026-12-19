@@ -4,8 +4,9 @@ use crate::{
     startup,
 };
 use gpui_renderer_d3d11::{Rendering, rendering};
+use serde_json::json;
 use std::{
-    cell::Cell,
+    cell::{Cell, RefCell},
     rc::Rc,
     sync::Arc,
     time::{Duration, Instant},
@@ -15,8 +16,9 @@ use tasklumen_probe::{LocalActions, StartInfo};
 use tasklumen_ui::{
     MainView, Started, Texts,
     gpui_kit::{
-        self, AnyWindowHandle, App, AppContext as _, AsyncApp, Bounds, GraphicalEnvironment,
-        Keystroke, Task, TitlebarOptions, WindowBounds, WindowOptions, WindowingRequest, px, size,
+        self, AnyWindowHandle, App, AppContext as _, AsyncApp, Bounds, Entity,
+        GraphicalEnvironment, Keystroke, Task, TitlebarOptions, WindowBounds, WindowOptions,
+        WindowingRequest, px, size,
     },
 };
 
@@ -68,6 +70,9 @@ pub(crate) async fn open(args: Args, probe: Source, cx: &mut AsyncApp) -> anyhow
     };
     let texts = Arc::new(Texts::english());
     let first_page = args.page;
+    // For `--page-bench`, which asks it for the page on the screen.
+    let main_view = Rc::new(RefCell::new(None));
+    let keep_view = main_view.clone();
     let window = cx.update(|cx| {
         gpui_kit::open_window(options(args, cx), cx, move |window, cx| {
             marks::reached(Mark::Window);
@@ -104,6 +109,7 @@ pub(crate) async fn open(args: Args, probe: Source, cx: &mut AsyncApp) -> anyhow
             };
             let view = cx.new(|cx| MainView::new(source, actions, texts, started, window, cx));
             marks::reached(Mark::View);
+            keep_view.replace(Some(view.clone()));
             view
         })
     });
@@ -113,6 +119,11 @@ pub(crate) async fn open(args: Args, probe: Source, cx: &mut AsyncApp) -> anyhow
     }
     if args.startup_bench {
         report(cx).await;
+        cx.update(|cx| cx.quit());
+    }
+    let main_view = main_view.take();
+    if let Some(view) = main_view.filter(|_| args.page_bench) {
+        page_bench(window.0, view, cx).await;
         cx.update(|cx| cx.quit());
     }
     Ok(())
@@ -136,7 +147,7 @@ fn options(args: Args, cx: &App) -> WindowOptions {
             ..Default::default()
         }),
         // A measurement does not take the keyboard away from whoever is using the PC.
-        focus: !args.startup_bench,
+        focus: !args.startup_bench && !args.page_bench,
         ..Default::default()
     }
 }
@@ -161,6 +172,61 @@ async fn press(window: AnyWindowHandle, keys: &'static str, cx: &mut AsyncApp) {
             window.dispatch_keystroke(keystroke, cx);
         });
     }
+}
+
+/// How often `--page-bench` turns the page: every page twice.
+const PAGE_CHANGES: usize = 14;
+
+/// Once real data is on the screen, presses Ctrl+Tab and measures the time from the key until the
+/// work of the frame that shows the next page is done, with a pause before each change so that the
+/// page before has settled. Prints one line of JSON.
+async fn page_bench(window: AnyWindowHandle, view: Entity<MainView>, cx: &mut AsyncApp) {
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(30) && !marks::was_reached(Mark::GateFrame) {
+        cx.background_executor()
+            .timer(Duration::from_millis(50))
+            .await;
+    }
+    let Ok(key) = Keystroke::parse("ctrl-tab") else {
+        return;
+    };
+    let mut changes = Vec::new();
+    for _ in 0..PAGE_CHANGES {
+        cx.background_executor()
+            .timer(Duration::from_millis(500))
+            .await;
+        let drawn = Rc::new(Cell::new(None));
+        let done = drawn.clone();
+        let pressed = Instant::now();
+        let sent = cx.update_window(window, |_, window, cx| {
+            window.dispatch_keystroke(key.clone(), cx);
+            // As for the first frame: the task runs once the UI thread has finished the frame.
+            window.on_next_frame(move |_, cx| {
+                cx.spawn(async move |_| done.set(Some(pressed.elapsed())))
+                    .detach();
+            });
+        });
+        if sent.is_err() {
+            break;
+        }
+        while drawn.get().is_none() && pressed.elapsed() < Duration::from_secs(5) {
+            cx.background_executor()
+                .timer(Duration::from_millis(2))
+                .await;
+        }
+        let page = cx.read_entity(&view, |view, _| format!("{:?}", view.page()));
+        let ms = drawn.get().map(|took| took.as_secs_f64() * 1000.);
+        changes.push(json!({ "page": page, "ms": ms }));
+    }
+    println!(
+        "{}",
+        json!({
+            "version": env!("CARGO_PKG_VERSION"),
+            "arch": std::env::consts::ARCH,
+            "rendering": format!("{:?}", rendering()),
+            "changes": changes,
+        })
+    );
 }
 
 /// Waits for the gate frame and for the graphics driver, then prints one line of JSON.

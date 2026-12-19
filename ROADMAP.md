@@ -3,29 +3,36 @@
 What comes next, in order. Nothing here is a promise and there are no dates. This file is the only
 roadmap: there is no separate project board.
 
-## Now: foundation
+## Done
 
 - [x] Proof that the plan works: a window in about 0.1 s, Hebrew from right to left, a demo in the
   browser
-- [x] Repository
-- [x] A first window, without data. If it cannot open, Windows Task Manager opens instead
-- [x] Automated checks on x64 and ARM64
+- [x] Repository, and automated checks on x64 and ARM64
+- [x] A first window. If it cannot open, Windows Task Manager opens instead
+- [x] **Data engine.** Processes, processor, memory, disks, network and graphics, compared with the
+  counters of Windows
+- [x] **"Why is it slow?"** Twelve rules, each with evidence and a confidence, tested with a simulated
+  PC, also a healthy one, so that it does not cry wolf
+- [x] **Design** in light and dark, as Windows is set
+- [x] **The Now screen and six pages of Task Manager:** processes, performance, startup apps, users,
+  details and services
+- [x] **Setup and a portable copy**, for x64 and ARM64
+- [x] **First public beta**, 0.1.0-beta.1
 
 ## Next
 
-1. **Data engine.** Processes, processor, memory, disks, network and graphics, compared with the
-   counters of Windows. Local history. *Written, not connected to the window yet.*
-2. **"Why is it slow?"** Twelve rules, each with evidence and a confidence. Tested with a simulated PC,
-   also a healthy one, so that it does not cry wolf. *Written. Recordings of real PCs are still missing.*
-3. **Design.** Light, dark and high contrast, themes, the logo.
-4. **The app.** The Now screen, the seven pages of Task Manager, search for files and ports, the command
-   palette, tray, widget and the `tl` command.
-5. **Optional service** for data that needs administrator rights, the replacement of Ctrl+Shift+Esc, and
-   the installer. The service and the replacement are off until you turn them on.
-6. **Languages and accessibility.** Nine languages, keyboard, screen reader.
-7. **Public beta**, also through Scoop. Updates are signed with our own key. The programs have no code
-   signature yet, so Windows will warn at the first start.
-8. **1.0**, then winget and a code signature.
+1. **History.** The last 30 days on your PC: app history, and looking back at what made the PC slow.
+2. **More of the app.** Search for files and ports, the command palette, the tray, the widget and the
+   `tl` command. Actions that are shown but off today, such as starting a service or switching a
+   startup app.
+3. **An install for one user**, without an administrator.
+4. **The optional service** for data that needs administrator rights, and the replacement of
+   Ctrl+Shift+Esc. Both are off until you turn them on.
+5. **Updates** that install themselves, signed with our own key.
+6. **Languages and accessibility.** Nine languages, keyboard, screen reader. High contrast and themes.
+7. **1.0**, then winget and a code signature.
+
+Recordings of real PCs for the rules are still missing; the betas help with them.
 
 ## Release gates
 

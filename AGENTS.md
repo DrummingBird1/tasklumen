@@ -37,6 +37,7 @@ Needs Windows, rustup, the C++ build tools and a Windows SDK (`fxc.exe`).
 | Patched crates | `bash vendor/check.sh` |
 | Setup and portable ZIP for one kind of PC | `cargo xtask package --arch x64` (`--quick` for tests; result in `target\package\x64`) |
 | Time to the first frame | `target\quick\tasklumen.exe --startup-bench \| Out-Host` prints one line of JSON |
+| Time of a change of page | `target\quick\tasklumen.exe --page-bench \| Out-Host` turns every page twice and prints one line of JSON |
 
 The first build compiles several hundred crates. With little memory, add `-j 4`.
 
