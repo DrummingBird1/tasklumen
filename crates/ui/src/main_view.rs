@@ -90,6 +90,10 @@ pub struct MainView {
     startup: crate::startup_apps::Asked,
     /// What App history shows, asked for when the page opens.
     app_history: crate::app_history::Asked,
+    /// What Look back shows, asked for when the page opens.
+    look_back: crate::look_back::Asked,
+    /// The last hour on the calm page Now.
+    now_hour: crate::look_back::Asked,
     /// What Settings changes of the history, and what App history reads of it.
     history: Arc<dyn HistoryControl>,
     /// The question before history is deleted.
@@ -133,6 +137,8 @@ impl MainView {
                     }
                     this.take_answers();
                     this.ask_app_history(cx);
+                    this.ask_look(look_back::Look::Back, cx);
+                    this.ask_look(look_back::Look::Hour, cx);
                     cx.notify();
                 });
                 if shown.is_err() {
@@ -157,7 +163,12 @@ impl MainView {
         window.focus(
             if matches!(
                 started.page,
-                Page::Processes | Page::Startup | Page::Users | Page::Details | Page::Services
+                Page::Processes
+                    | Page::Startup
+                    | Page::Users
+                    | Page::Details
+                    | Page::Services
+                    | Page::LookBack
             ) {
                 &table_focus
             } else {
@@ -202,6 +213,11 @@ impl MainView {
             utc_offset: started.utc_offset,
             startup: crate::startup_apps::Asked::default(),
             app_history: crate::app_history::Asked::default(),
+            look_back: crate::look_back::Asked::default(),
+            now_hour: crate::look_back::Asked {
+                range: 0,
+                ..crate::look_back::Asked::default()
+            },
             history,
             history_ask: None,
             _news: news,
@@ -213,6 +229,7 @@ impl MainView {
         }
         view.app_history.wanted = true;
         view.ask_app_history(cx);
+        view.look_back.wanted = true;
         view
     }
 }
@@ -264,8 +281,11 @@ impl Render for MainView {
             Page::Details => self.details_page(snapshot, &palette, window, cx),
             Page::Services => self.services_page(snapshot, &palette, window, cx),
             Page::AppHistory => self.app_history_page(&palette, window, cx),
+            Page::LookBack => self.look_back_page(&palette, window, cx),
             Page::Settings => self.settings_page(&palette, window, cx),
-            _ => self.now_page(snapshot, &palette).into_any_element(),
+            _ => self
+                .now_page(snapshot, &palette, window, cx)
+                .into_any_element(),
         };
         v_flex()
             .size_full()
@@ -278,6 +298,9 @@ impl Render for MainView {
             .on_action(cx.listener(Self::next_page))
             .on_action(cx.listener(Self::previous_page))
             .on_action(cx.listener(Self::cancel))
+            .on_action(cx.listener(|this, _: &crate::Back, window, cx| {
+                this.leave_look_back(window, cx);
+            }))
             .bg(palette.mica_flat)
             .text_color(palette.ink)
             .child(self.title_bar(snapshot, hits, &palette, window, cx))
@@ -316,7 +339,19 @@ impl MainView {
     }
 
     /// The page Now (`system.md` 7 to 9).
-    fn now_page(&self, snapshot: Option<&Snapshot>, palette: &Palette) -> impl IntoElement + use<> {
+    fn now_page(
+        &self,
+        snapshot: Option<&Snapshot>,
+        palette: &Palette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        // Calm: the last hour, minute by minute (form H).
+        let hour = snapshot
+            .filter(|now| {
+                now::verdict(Some(now)).state == tasklumen_core::rules::VerdictState::Calm
+            })
+            .and_then(|now| self.now_hour(now, palette, window, cx));
         let tokens = Tokens::get();
         let palette = palette.clone();
         let sentence = now::sentence(snapshot, &self.texts);
@@ -553,6 +588,7 @@ impl MainView {
                     .child(words_block)
                     .children(chart.map(|chart| picture(chart, outlined, &palette, small, value))),
             )
+            .children(hour)
             .child(div().flex_grow(1.))
             .children(also)
             .child(strip)
@@ -701,7 +737,7 @@ fn lit_paragraph(
     for span in spans {
         let start = text.len();
         text.push_str(&span.text);
-        if span.lit || span.res || span.app {
+        if span.lit || span.res || span.app || span.strong {
             let underline = match (span.lit, light) {
                 (true, Some((colour, thickness))) => Some(UnderlineStyle {
                     thickness: px(thickness),
@@ -736,6 +772,7 @@ fn sentence_of(view: &MainView) -> tasklumen_i18n::Sentence {
 mod app_history;
 mod details;
 mod keys;
+mod look_back;
 mod menu;
 mod pages;
 mod performance;

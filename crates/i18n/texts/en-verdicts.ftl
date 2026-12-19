@@ -5,6 +5,7 @@
 ###                 An app that is only likely (disk-busy-likely) is not the subject: an estimate is never lit.
 ### { $app }          needs no mark outside <lit>: the name of an app is weight 600 and can be clicked wherever it stands.
 ### <res>...</res>  the word for the resource. Weight 600, a thin quiet line, a click opens its page in Performance.
+### <b>...</b>      a number that a title stresses (Look back): weight 600, nothing else.
 ### <br/>           the line breaks here, so that the phrase with the subject starts a line. In plain text it is a space
 ###                 (nothing in Japanese and Chinese).
 ###

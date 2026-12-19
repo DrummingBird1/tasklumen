@@ -1,7 +1,7 @@
 //! What the settings can do with the history (`system-surfaces.md` 2.3, `rules.md` 8), and what
-//! the page App history reads of it (`system-pages.md` 2.1).
+//! the pages App history (`system-pages.md` 2.1) and Look back (`system-surfaces.md` 2.2) read of it.
 
-use super::{AppTotal, HistoryRead, MemStore, TimeRange};
+use super::{AppTotal, Bucket, Gap, HistoryRead, MemStore, StoredVerdict, TIERS, TimeRange};
 use std::sync::{Mutex, PoisonError};
 
 /// What the page App history shows.
@@ -11,6 +11,48 @@ pub struct AppHistory {
     pub apps: Vec<AppTotal>,
     /// When the oldest data begins, in seconds since 1970, UTC. `None`: nothing was recorded.
     pub since: Option<i64>,
+}
+
+/// What the page Look back shows of a time.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LookBack {
+    /// The length of a bucket: [`Self::step_for`] the time.
+    pub step_s: u32,
+    /// The whole buckets inside of the time, the oldest first. One in which nothing was measured is
+    /// not here.
+    pub buckets: Vec<Bucket>,
+    /// The headlines with a part in the time, the oldest first.
+    pub verdicts: Vec<StoredVerdict>,
+    /// Why nothing was recorded in a part of it. About the time after the newest data it says
+    /// nothing.
+    pub gaps: Vec<Gap>,
+    /// Up to when there is data, in seconds since 1970, UTC.
+    pub until: Option<i64>,
+}
+
+impl LookBack {
+    /// Minutes, while the tier of minutes keeps all of the time; else the next tier, of 5 minutes.
+    pub fn step_for(range: TimeRange) -> u32 {
+        let length = range.end.saturating_sub(range.start);
+        let minutes = TIERS.iter().skip_while(|tier| tier.step_s < 60);
+        let mut kept = minutes
+            .clone()
+            .filter(|tier| i64::from(tier.kept_s) >= length);
+        let coarsest = minutes.last().map_or(60, |tier| tier.step_s);
+        kept.next().map_or(coarsest, |tier| tier.step_s)
+    }
+
+    /// Asks a store. Only the store knows why it has gaps, so it gives them.
+    pub fn read(store: &impl HistoryRead, range: TimeRange, gaps: Vec<Gap>) -> Self {
+        let step_s = Self::step_for(range);
+        Self {
+            step_s,
+            buckets: store.buckets(step_s, range),
+            verdicts: store.verdicts(range),
+            gaps,
+            until: store.recorded_until(),
+        }
+    }
 }
 
 /// How long the history may be kept, as Settings offers it. The longest is the default.
@@ -77,6 +119,9 @@ pub trait HistoryControl: Send + Sync {
     /// What every app used in the whole days that touch this time. The answer can take a moment:
     /// never ask on the thread of the window. Nothing while the history is off.
     fn apps(&self, range: TimeRange) -> AppHistory;
+
+    /// What happened in this time. The same: never on the thread of the window, nothing while off.
+    fn look_back(&self, range: TimeRange) -> LookBack;
 }
 
 const HOUR: i64 = 60 * 60;
@@ -168,6 +213,13 @@ impl HistoryControl for NoFile {
             _ => AppHistory::default(),
         }
     }
+
+    fn look_back(&self, range: TimeRange) -> LookBack {
+        match &self.past {
+            Some(store) if self.state().keep => LookBack::read(store, range, store.gaps(range)),
+            _ => LookBack::default(),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -215,5 +267,53 @@ mod tests {
             control.apps(week).apps.is_empty(),
             "turning off forgot the past"
         );
+    }
+
+    #[test]
+    fn look_back_reads_minutes_for_a_week_and_five_minutes_beyond() {
+        let last = |span: i64| TimeRange {
+            start: 1_000_000 - span,
+            end: 1_000_000,
+        };
+        for (span, step) in [(HOUR, 60), (DAY, 60), (7 * DAY, 60), (30 * DAY, 300)] {
+            assert_eq!(LookBack::step_for(last(span)), step, "{span} s");
+        }
+
+        let start = 1_766_000_000;
+        let probe = crate::sim::SimProbe::new(crate::sim::Story::CpuHog, 7, start);
+        let control = NoFile::with_past(MemStore::with_past(probe.past()));
+        let around = |span| TimeRange {
+            start: start - span,
+            end: start,
+        };
+        let day = control.look_back(around(DAY));
+        assert_eq!(day.step_s, 60);
+        assert!(day.buckets.len() > 600, "{} minutes", day.buckets.len());
+        assert!(
+            day.until
+                .is_some_and(|until| (start - 600..start + 600).contains(&until))
+        );
+        let month = control.look_back(around(30 * DAY));
+        assert_eq!(month.step_s, 300);
+        assert!(month.buckets.len() > 2000, "{}", month.buckets.len());
+        assert!(month.verdicts.len() >= 9 && !month.gaps.is_empty());
+
+        control.set_keep(false);
+        assert_eq!(control.look_back(around(DAY)), LookBack::default());
+    }
+
+    #[test]
+    fn a_gap_is_found_again_by_its_name() {
+        use super::super::GapKind;
+        for kind in [
+            GapKind::PcOff,
+            GapKind::Asleep,
+            GapKind::NotRunning,
+            GapKind::Paused,
+            GapKind::ClockSet,
+        ] {
+            assert_eq!(GapKind::from_name(kind.name()), Some(kind));
+        }
+        assert_eq!(GapKind::from_name("off"), None);
     }
 }

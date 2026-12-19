@@ -69,6 +69,7 @@ fn page(name: &str) -> Option<Page> {
         "details" => Some(Page::Details),
         "services" => Some(Page::Services),
         "settings" => Some(Page::Settings),
+        "look-back" => Some(Page::LookBack),
         _ => None,
     }
 }

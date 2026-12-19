@@ -157,9 +157,9 @@ impl HistoryRead for MemStore {
         self.lock().verdicts(range)
     }
 
-    fn minutes(&self, range: TimeRange) -> Vec<Bucket> {
+    fn buckets(&self, step_s: u32, range: TimeRange) -> Vec<Bucket> {
         let memory = self.lock();
-        Part::whole_inside(&memory.parts(60, range), range)
+        Part::whole_inside(&memory.parts(step_s, range), range)
     }
 
     fn runs(&self, range: TimeRange) -> Vec<TimeRange> {

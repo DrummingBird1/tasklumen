@@ -426,6 +426,65 @@ history-since = Recorded on this PC since { $day } { $month ->
    *[12] December
 }. Nothing from before that is known.
 
+## Look back (system-surfaces.md 2.2). <b>...</b> is the number that the title stresses.
+
+look-title-hour = { $count ->
+    [0] Nothing slowed your PC down in the last hour.
+    [one] Something slowed your PC down <b>once</b> in the last hour.
+   *[other] Something slowed your PC down <b>{ $count } times</b> in the last hour.
+}
+look-title-day = { $count ->
+    [0] Nothing slowed your PC down in the last 24 hours.
+    [one] Something slowed your PC down <b>once</b> in the last 24 hours.
+   *[other] Something slowed your PC down <b>{ $count } times</b> in the last 24 hours.
+}
+look-title-week = { $count ->
+    [0] Nothing slowed your PC down in the last 7 days.
+    [one] Something slowed your PC down <b>once</b> in the last 7 days.
+   *[other] Something slowed your PC down <b>{ $count } times</b> in the last 7 days.
+}
+look-title-month = { $count ->
+    [0] Nothing slowed your PC down in the last 30 days.
+    [one] Something slowed your PC down <b>once</b> in the last 30 days.
+   *[other] Something slowed your PC down <b>{ $count } times</b> in the last 30 days.
+}
+look-off = Look back needs the history.
+look-open-settings = Open Settings
+look-back = Back
+look-yesterday = Yesterday
+look-at-yesterday = { $time } yesterday
+look-date = { $day } { $month ->
+    [1] January
+    [2] February
+    [3] March
+    [4] April
+    [5] May
+    [6] June
+    [7] July
+    [8] August
+    [9] September
+    [10] October
+    [11] November
+   *[12] December
+}
+look-seconds = { $seconds } s
+look-minutes = { $minutes } min
+look-hours = { $minutes ->
+    [0] { $hours } h
+   *[other] { $hours } h { $minutes } min
+}
+look-gap-times = { $from } to { $to }
+look-gap-off = The PC was off
+look-gap-asleep = The PC was asleep
+look-gap-paused = The history was paused
+look-gap-not-running = Tasklumen was not running
+look-gap-unknown = Nothing was measured here
+look-said = What Tasklumen said at { $time }
+look-when = From { $from } to { $to }, { $length }.
+look-show-app = Show { $app } in Processes
+look-app-gone = { $app } is not running now.
+look-open = Look back
+
 ## Themes, in Settings. The names of the six further themes are names and are not translated.
 
 theme-title = Theme

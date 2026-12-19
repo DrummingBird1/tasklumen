@@ -59,8 +59,8 @@ macro_rules! answer_with_views {
                 self.ask(|view| view.verdicts(range))
             }
 
-            fn minutes(&self, range: TimeRange) -> Vec<Bucket> {
-                self.ask(|view| view.minutes(range))
+            fn buckets(&self, step_s: u32, range: TimeRange) -> Vec<Bucket> {
+                self.ask(|view| view.buckets(step_s, range))
             }
 
             fn runs(&self, range: TimeRange) -> Vec<TimeRange> {
@@ -120,9 +120,9 @@ impl View<'_> {
         Ok(Part::add_up(totals))
     }
 
-    pub(crate) fn minutes(&self, range: TimeRange) -> Sql<Vec<Bucket>> {
-        let minutes = self.parts(60, range, |_| Apps::None)?;
-        Ok(Part::whole_inside(&minutes, range))
+    pub(crate) fn buckets(&self, step_s: u32, range: TimeRange) -> Sql<Vec<Bucket>> {
+        let buckets = self.parts(step_s, range, |_| Apps::None)?;
+        Ok(Part::whole_inside(&buckets, range))
     }
 
     pub(crate) fn verdicts(&self, range: TimeRange) -> Sql<Vec<StoredVerdict>> {

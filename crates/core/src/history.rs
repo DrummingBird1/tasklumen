@@ -7,8 +7,10 @@ mod control;
 mod downsample;
 mod mem_store;
 
-pub use control::{AppHistory, Deletion, Erasing, HistoryControl, HistoryState, KEEP_DAYS, NoFile};
-pub use downsample::Downsampler;
+pub use control::{
+    AppHistory, Deletion, Erasing, HistoryControl, HistoryState, KEEP_DAYS, LookBack, NoFile,
+};
+pub use downsample::{Downsampler, Gap, GapKind};
 pub use mem_store::MemStore;
 
 use crate::{
@@ -84,7 +86,13 @@ pub trait HistoryRead {
 
     /// The whole minutes of this time, the oldest first. A minute in which nothing was measured is
     /// not in the list.
-    fn minutes(&self, range: TimeRange) -> Vec<Bucket>;
+    fn minutes(&self, range: TimeRange) -> Vec<Bucket> {
+        self.buckets(60, range)
+    }
+
+    /// The same with the buckets of the tier of this length, one of [`TIERS`]. Another length has
+    /// none.
+    fn buckets(&self, step_s: u32, range: TimeRange) -> Vec<Bucket>;
 
     /// The times in which the program ran, the oldest first. So a chart can say why there is a gap:
     /// inside of a run the PC slept or the history was paused, outside nobody measured.

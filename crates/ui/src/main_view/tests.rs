@@ -479,6 +479,77 @@ fn app_history_shows_the_days_of_the_range_and_nothing_once_cleared(cx: &mut Tes
 }
 
 #[gpui_kit::test]
+fn the_calm_page_shows_the_last_hour_and_look_back_opens_from_it(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    cx.update(crate::init);
+    let source = sim(Story::Calm);
+    let history = Arc::new(NoFile::with_past(MemStore::with_past(source.past())));
+    let (view, cx, _) = open_with(source.clone(), history, cx);
+    let asked = |cx: &mut VisualTestContext| cx.update(|_, cx| view.read(cx).now_hour.asked);
+    draw(cx);
+    run_until(&source, 2);
+    assert_eq!(asked(cx), 0, "nothing is read before the start is settled");
+
+    // Calm after its first check: the last hour comes from another thread.
+    run_until(&source, 15);
+    for _ in 0..3 {
+        draw(cx);
+    }
+    let hour = cx.update(|_, cx| {
+        let view = view.read(cx);
+        let snapshot = view.source.latest().unwrap();
+        crate::look_back::page(&view.now_hour, true, 30, 0, &snapshot, &view.texts)
+    });
+    assert_eq!(hour.columns.len(), 60);
+    let (newest, line) = hour
+        .newest
+        .clone()
+        .expect("the demo had a finding in this hour");
+    assert!(line.contains("Processor busy: Lanternfish Video"), "{line}");
+
+    // Its finding opens Look back over 24 hours, with it chosen. Now stays selected in the list.
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            view.open_look_back(1, Some(newest), window, cx)
+        });
+    });
+    draw(cx);
+    let shown = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let view = view.read(cx);
+            assert_eq!(view.page, crate::Page::LookBack);
+            assert!(super::pages::same(view.page, crate::Page::Now));
+            view.shown_look_back().unwrap()
+        })
+    };
+    let day = shown(cx);
+    assert!(day.findings.len() >= 2, "{:?}", day.findings);
+    assert_eq!(day.chosen, Some(newest));
+    assert!(day.said.is_some());
+
+    // Left is earlier in time, Right later; Up in the list is later too.
+    cx.simulate_keystrokes("left");
+    let earlier = day.findings[day.findings.len() - 2];
+    assert_eq!(shown(cx).chosen, Some(earlier));
+    cx.simulate_keystrokes("right");
+    assert_eq!(shown(cx).chosen, Some(newest));
+    cx.simulate_keystrokes("down up");
+    assert_eq!(shown(cx).chosen, Some(newest));
+
+    // Esc and Alt+Left go back to Now.
+    let page = |cx: &mut VisualTestContext| cx.update(|_, cx| view.read(cx).page);
+    cx.simulate_keystrokes("escape");
+    assert_eq!(page(cx), crate::Page::Now);
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| view.open_look_back(0, None, window, cx));
+    });
+    draw(cx);
+    assert_eq!(page(cx), crate::Page::LookBack);
+    cx.simulate_keystrokes("alt-left");
+    assert_eq!(page(cx), crate::Page::Now);
+}
+
+#[gpui_kit::test]
 fn the_menu_of_a_row_opens_from_the_keys_and_turns_on_efficiency_mode(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     cx.update(crate::init);
