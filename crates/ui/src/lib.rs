@@ -15,6 +15,7 @@ mod now;
 mod performance;
 mod processes;
 mod services;
+mod startup_apps;
 pub mod theme;
 mod users;
 

@@ -85,6 +85,8 @@ pub struct MainView {
     /// Who is selected and opened on Users.
     users: crate::users::View,
     utc_offset: fn() -> i64,
+    /// The list of Startup apps, asked for when the page opens.
+    startup: crate::startup_apps::Asked,
     _news: Task<()>,
     _search: Subscription,
 }
@@ -121,6 +123,7 @@ impl MainView {
                     if let Some(snapshot) = this.source.latest() {
                         this.recent.push(&snapshot);
                     }
+                    this.take_answers();
                     cx.notify();
                 });
                 if shown.is_err() {
@@ -145,7 +148,7 @@ impl MainView {
         window.focus(
             if matches!(
                 started.page,
-                Page::Processes | Page::Users | Page::Details | Page::Services
+                Page::Processes | Page::Startup | Page::Users | Page::Details | Page::Services
             ) {
                 &table_focus
             } else {
@@ -161,7 +164,7 @@ impl MainView {
             Page::Performance(view) => view,
             _ => PerfView::Cpu,
         };
-        let view = Self {
+        let mut view = Self {
             source,
             texts,
             first_frame: Some(started.first_frame),
@@ -188,10 +191,14 @@ impl MainView {
             details_top: 0,
             users: crate::users::View::default(),
             utc_offset: started.utc_offset,
+            startup: crate::startup_apps::Asked::default(),
             _news: news,
             _search: typed,
         };
         view.demand();
+        if view.page == Page::Startup {
+            view.ask_startup();
+        }
         view
     }
 }
@@ -238,6 +245,7 @@ impl Render for MainView {
                 .processes_page(snapshot, table, &palette, cx)
                 .into_any_element(),
             Page::Performance(view) => self.performance_page(view, snapshot, &palette, window, cx),
+            Page::Startup => self.startup_page(&palette, window, cx),
             Page::Users => self.users_page(snapshot, &palette, window, cx),
             Page::Details => self.details_page(snapshot, &palette, window, cx),
             Page::Services => self.services_page(snapshot, &palette, window, cx),
@@ -705,6 +713,7 @@ mod menu;
 mod pages;
 mod performance;
 mod services;
+mod startup_apps;
 mod title_bar;
 mod users;
 

@@ -264,6 +264,35 @@ service-start-automatic = Automatic
 service-start-delayed = Automatic, delayed
 service-start-manual = When needed
 service-start-disabled = Turned off
+startup-title = { $count ->
+    [0] No app starts with Windows.
+    [one] One app starts with Windows.
+   *[other] { $count } apps start with Windows.
+}
+startup-count = { $count ->
+    [one] { $count } entry
+   *[other] { $count } entries
+}
+startup-reading = Reading the apps that start with Windows…
+startup-failed = The apps that start with Windows cannot be read.
+startup-nothing = No app starts with Windows.
+startup-on = Start with Windows
+startup-off = Do not start
+startup-name = Name
+startup-impact = Slows the start
+startup-publisher = Publisher
+startup-starts = Starts
+startup-high = High
+startup-medium = Medium
+startup-low = Low
+startup-is-on = On
+startup-is-off = Off
+startup-task = Scheduled task
+startup-package = App from the Store
+startup-later = Switching an app on or off comes with a later version.
+startup-admin = Only an administrator can switch this one.
+startup-no-impact = How much it slows the start is not known.
+startup-no-publisher = The publisher is not known.
 users-title-you = { $name } is using { $size } of memory in { $count ->
     [one] one process
    *[other] { $count } processes

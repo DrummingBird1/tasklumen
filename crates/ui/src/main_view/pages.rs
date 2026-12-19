@@ -18,10 +18,11 @@ use tasklumen_core::model::{
 };
 
 /// The pages that are built. The others join the list when they are.
-pub(super) const PAGES: [(Page, &str); 6] = [
+pub(super) const PAGES: [(Page, &str); 7] = [
     (Page::Now, "nav-now"),
     (Page::Processes, "nav-processes"),
     (Page::Performance(PerfView::Cpu), "nav-performance"),
+    (Page::Startup, "nav-startup"),
     (Page::Users, "nav-users"),
     (Page::Details, "nav-details"),
     (Page::Services, "nav-services"),
@@ -57,6 +58,10 @@ fn text(role: TypeRole) -> gpui_kit::Div {
 impl MainView {
     /// Opens a page, and tells the probe what it shows from now on.
     pub(super) fn show(&mut self, page: Page) {
+        // The list of Startup apps is read again each time the page opens.
+        if page == Page::Startup && self.page != Page::Startup {
+            self.ask_startup();
+        }
         self.page = page;
         if let Page::Performance(view) = page {
             self.last_perf = view;
@@ -79,7 +84,7 @@ impl MainView {
         window.focus(
             if matches!(
                 page,
-                Page::Processes | Page::Users | Page::Details | Page::Services
+                Page::Processes | Page::Startup | Page::Users | Page::Details | Page::Services
             ) {
                 &self.table_focus
             } else {

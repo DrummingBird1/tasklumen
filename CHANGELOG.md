@@ -47,3 +47,6 @@ Nothing has been released yet.
 - The page Users: one row for each person who is signed in, and one for Windows and services, with
   processor, memory on a ruler, disk and network; together they add up to the PC. An opened person
   shows their apps, largest first. Disconnect and Sign out are shown but off for now.
+- The page Startup apps: the apps that start with Windows, then those that do not, each with how
+  much it slows the start, its publisher and whether it starts. The list is read again each time
+  the page opens. The switches are shown but off for now.
