@@ -329,3 +329,97 @@ fn letters_typed_in_the_table_start_the_filter_and_ctrl_tab_turns_the_page(
         assert_eq!(view.read(cx).page, crate::Page::Now);
     });
 }
+
+#[gpui_kit::test]
+fn the_menu_of_a_row_opens_from_the_keys_and_turns_on_efficiency_mode(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    cx.update(crate::init);
+    let source = sim(Story::CpuHog);
+    let (view, cx, _) = open(source.clone(), cx);
+    run_until(&source, 40);
+    let texts = Texts::english();
+    let hog = source
+        .latest()
+        .and_then(|snapshot| {
+            snapshot.apps.data.value().and_then(|apps| {
+                apps.iter()
+                    .find(|group| texts.title(&group.title) == "Lanternfish Video")
+                    .map(|group| group.id)
+            })
+        })
+        .unwrap();
+    view.update(cx, |view, cx| {
+        view.page = crate::Page::Processes;
+        view.select(Some(RowRef::App(hog)));
+        cx.notify();
+    });
+    draw(cx);
+    cx.update(|window, cx| {
+        let focus = view.read(cx).table_focus.clone();
+        window.focus(&focus, cx);
+    });
+
+    // Shift+F10 opens it with the keyboard on the first entry; Esc closes it again.
+    cx.simulate_keystrokes("shift-f10");
+    draw(cx);
+    let chosen = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| view.read(cx).menu.as_ref().map(|menu| menu.chosen))
+    };
+    assert_eq!(chosen(cx), Some(Some(0)));
+    cx.simulate_keystrokes("escape");
+    assert_eq!(chosen(cx), None);
+
+    // Down to "Turn on efficiency mode", past the line, and Enter.
+    cx.simulate_keystrokes("shift-f10");
+    draw(cx);
+    cx.simulate_keystrokes("down down");
+    let entry = cx.update(|_, cx| {
+        let menu = view.read(cx).menu.as_ref().unwrap();
+        super::menu::entry_at(menu.chosen.unwrap())
+    });
+    assert_eq!(entry, Some(super::menu::Entry::Eco));
+    cx.simulate_keystrokes("enter");
+    assert_eq!(chosen(cx), None);
+    run_until(&source, 42);
+    draw(cx);
+    let eco: Vec<_> = source
+        .latest()
+        .and_then(|snapshot| {
+            let apps = snapshot.apps.data.value()?;
+            let procs = snapshot.procs.data.value()?;
+            let group = apps.group(hog)?;
+            Some(
+                group
+                    .members
+                    .iter()
+                    .filter_map(|id| procs.get(*id).map(|row| row.eco))
+                    .collect(),
+            )
+        })
+        .unwrap();
+    // The processes on the screen show it; the others are not read until they are.
+    use tasklumen_core::model::{Eco, Sig};
+    assert!(eco.contains(&Sig::Value(Eco::EfficiencyMode)), "{eco:?}");
+    assert!(!eco.contains(&Sig::Value(Eco::Off)), "{eco:?}");
+
+    // The program file of the row was read after it was selected, and the open menu shows it.
+    cx.simulate_keystrokes("shift-f10");
+    draw(cx);
+    let file = cx.update(|_, cx| view.read(cx).menu.as_ref().unwrap().offer.file.clone());
+    assert!(
+        file.as_ref().is_some_and(|file| file.ends_with(".exe")),
+        "{file:?}"
+    );
+    cx.simulate_keystrokes("escape");
+
+    // The menu now offers to turn it off, and "End task" opens the question.
+    cx.simulate_keystrokes("shift-f10");
+    draw(cx);
+    let word = cx.update(|_, cx| {
+        let menu = view.read(cx).menu.as_ref().unwrap();
+        menu.offer.eco_on
+    });
+    assert!(!word);
+    cx.simulate_keystrokes("down enter");
+    assert!(cx.update(|_, cx| view.read(cx).question.is_some()));
+}

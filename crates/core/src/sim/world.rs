@@ -114,6 +114,8 @@ pub(super) struct Process {
     usual_priority: i8,
     /// Only what nobody else wants.
     pub(super) low: bool,
+    /// The user turned on efficiency mode.
+    pub(super) eco: bool,
     pub(super) suspended: bool,
     /// Private memory on a usual day.
     usual: u64,
@@ -147,7 +149,11 @@ pub(super) struct Process {
 
 impl Process {
     pub(super) fn priority(&self) -> i8 {
-        if self.low { 4 } else { self.usual_priority }
+        if self.low || self.eco {
+            4
+        } else {
+            self.usual_priority
+        }
     }
 
     fn is_called(&self, name: &str) -> bool {
@@ -306,6 +312,17 @@ impl World {
         } else {
             self.processes.remove(place);
         }
+        Ok(())
+    }
+
+    /// The user turns efficiency mode on or off.
+    pub(super) fn efficiency(&mut self, id: ProcId, on: bool) -> Result<(), Refused> {
+        let process = self.processes.iter_mut().find(|process| process.id == id);
+        let process = process.ok_or(Refused::Ended)?;
+        if process.card.critical || process.card.protected {
+            return Err(Refused::AccessDenied);
+        }
+        process.eco = on;
         Ok(())
     }
 

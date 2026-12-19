@@ -8,11 +8,13 @@ extern crate gpui_kit as gpui;
 
 pub use gpui_kit;
 
+mod assets;
 mod main_view;
 mod now;
 mod processes;
 pub mod theme;
 
+pub use assets::Assets;
 pub use main_view::{Gate, MainView, Page, Started};
 
 gpui_kit::actions!(
@@ -46,15 +48,17 @@ gpui_kit::actions!(
         EndTask,
         /// Ctrl+C: the name and the PID.
         Copy,
-        /// Enter in a question: its main button.
+        /// Enter in a question: its main button. In a menu: the entry that the keyboard is on.
         Confirm,
+        /// Shift+F10: the menu of the selected row.
+        ShowMenu,
     ]
 );
 
 /// The keys of the window (`system.md` 14). Call it once, after the library is set up.
 pub fn init(cx: &mut gpui_kit::App) {
     use gpui_kit::KeyBinding;
-    use main_view::{KEYS, QUESTION, TABLE};
+    use main_view::{KEYS, MENU, QUESTION, TABLE};
     cx.bind_keys([
         KeyBinding::new("ctrl-f", Search, Some(KEYS)),
         KeyBinding::new("ctrl-tab", NextPage, Some(KEYS)),
@@ -71,6 +75,13 @@ pub fn init(cx: &mut gpui_kit::App) {
         KeyBinding::new("delete", EndTask, Some(TABLE)),
         KeyBinding::new("ctrl-c", Copy, Some(TABLE)),
         KeyBinding::new("enter", Confirm, Some(QUESTION)),
+        KeyBinding::new("shift-f10", ShowMenu, Some(TABLE)),
+        KeyBinding::new("up", Up, Some(MENU)),
+        KeyBinding::new("down", Down, Some(MENU)),
+        KeyBinding::new("home", First, Some(MENU)),
+        KeyBinding::new("end", Last, Some(MENU)),
+        KeyBinding::new("enter", Confirm, Some(MENU)),
+        KeyBinding::new("space", Confirm, Some(MENU)),
     ]);
 }
 pub use tasklumen_i18n::Texts;

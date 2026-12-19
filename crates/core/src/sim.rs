@@ -173,6 +173,18 @@ impl Actions for SimProbe {
     fn end(&self, id: ProcId) -> Result<(), Refused> {
         self.end_process(id)
     }
+
+    fn efficiency(&self, id: ProcId, on: bool) -> Result<(), Refused> {
+        match &mut self.lock().play {
+            Some(play) => play.world.efficiency(id, on),
+            None => Err(Refused::Ended),
+        }
+    }
+
+    /// The simulated PC has no files to show.
+    fn show_file(&self, _path: &str) -> Result<(), Refused> {
+        Ok(())
+    }
 }
 
 impl ProbeSource for SimProbe {

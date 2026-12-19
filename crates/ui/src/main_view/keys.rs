@@ -44,9 +44,9 @@ impl MainView {
             None if by < 0 => last,
             None => 0,
         };
-        self.table.selected = Some(rows[next].1);
+        self.select(Some(rows[next].1));
         self.scroll
-            .scroll_to_item(rows[next].0, ScrollStrategy::Top);
+            .scroll_to_item(rows[next].0, ScrollStrategy::Nearest);
         cx.notify();
     }
 
@@ -120,7 +120,7 @@ impl MainView {
                     .latest()
                     .and_then(|snapshot| snapshot.procs.data.value()?.get(id).map(|row| row.group));
                 if let Some(group) = group {
-                    self.table.selected = Some(RowRef::App(group));
+                    self.select(Some(RowRef::App(group)));
                     cx.notify();
                 }
             }
@@ -128,46 +128,28 @@ impl MainView {
         }
     }
 
-    /// Delete opens the question, it never ends a task at once (`system.md` 10.2).
+    /// Delete opens the question, it never ends a task at once (`system.md` 10.2). For a part of
+    /// Windows the question warns, as from the menu.
     pub(super) fn end_task(&mut self, _: &EndTask, window: &mut Window, cx: &mut Context<Self>) {
         let snapshot = self.source.latest();
         let target = self
             .table
             .selected
-            .and_then(|selected| processes::target(snapshot.as_deref(), selected, &self.texts))
-            .filter(|target| !target.windows);
+            .and_then(|selected| processes::target(snapshot.as_deref(), selected, &self.texts));
         if let Some(target) = target {
-            self.question = Some(target);
-            window.focus(&self.question_focus, cx);
-            cx.notify();
+            self.ask_before_end(target, window, cx);
         }
     }
 
     /// Ctrl+C: the name and the PID, as text with a tab between them.
     pub(super) fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
         let snapshot = self.source.latest();
-        let Some(snapshot) = snapshot.as_deref() else {
-            return;
-        };
-        let line = match self.table.selected {
-            Some(RowRef::App(id)) => snapshot.apps.data.value().and_then(|apps| {
-                let group = apps.group(id)?;
-                Some(format!(
-                    "{}\t{}",
-                    self.texts.title(&group.title),
-                    group.lead.pid
-                ))
-            }),
-            Some(RowRef::Process(id)) => snapshot
-                .procs
-                .data
-                .value()
-                .and_then(|procs| procs.get(id))
-                .map(|row| format!("{}\t{}", row.name, row.id.pid)),
-            None => None,
-        };
-        if let Some(line) = line {
-            cx.write_to_clipboard(ClipboardItem::new_string(line));
+        let offer = self
+            .table
+            .selected
+            .and_then(|selected| processes::offer(snapshot.as_deref(), selected, &self.texts));
+        if let Some(offer) = offer {
+            cx.write_to_clipboard(ClipboardItem::new_string(offer.copy));
         }
     }
 
@@ -182,9 +164,10 @@ impl MainView {
         }
     }
 
-    /// Esc closes the question, then clears the filter. It never closes the window.
+    /// Esc closes the menu or the question, then clears the filter. It never closes the window.
     pub(super) fn cancel(&mut self, _: &Cancel, window: &mut Window, cx: &mut Context<Self>) {
-        if self.question.take().is_some() {
+        if self.close_menu(window, cx) {
+        } else if self.question.take().is_some() {
             window.focus(&self.table_focus, cx);
             cx.notify();
         } else if !self.table.filter.is_empty() {
@@ -193,20 +176,20 @@ impl MainView {
         }
     }
 
-    pub(super) fn next_page(&mut self, _: &NextPage, _: &mut Window, cx: &mut Context<Self>) {
-        self.turn(1, cx);
+    pub(super) fn next_page(&mut self, _: &NextPage, window: &mut Window, cx: &mut Context<Self>) {
+        self.turn(1, window, cx);
     }
 
     pub(super) fn previous_page(
         &mut self,
         _: &PreviousPage,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.turn(-1, cx);
+        self.turn(-1, window, cx);
     }
 
-    fn turn(&mut self, by: isize, cx: &mut Context<Self>) {
+    fn turn(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
         if self.question.is_some() {
             return;
         }
@@ -216,8 +199,7 @@ impl MainView {
             .position(|page| *page == self.page)
             .unwrap_or(0);
         let next = (now as isize + by).rem_euclid(pages.len() as isize) as usize;
-        self.show(pages[next]);
-        cx.notify();
+        self.open_page(pages[next], window, cx);
     }
 
     /// Letters and digits typed in the table start the filter (`system.md` 10.7).

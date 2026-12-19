@@ -1,10 +1,11 @@
 //! What the page Processes shows, made from a snapshot (`system.md` 10): a sentence about what is
 //! selected, the head of the table with the totals, and the rows by section.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use std::sync::Arc;
 use tasklumen_core::model::{
-    AppGroup, Column, GroupId, ProcId, ProcRow, RowRef, Section, Sig, Snapshot, Sum,
+    AppGroup, Column, Eco, GroupId, ProcClass, ProcId, ProcRow, RowRef, Section, Sig, Snapshot, Sum,
 };
 use tasklumen_core::rules::{Arg, ArgName};
 use tasklumen_i18n::{Texts, Value};
@@ -535,15 +536,106 @@ pub(crate) fn target(
     }
 }
 
-/// The processes that the table needs the expensive columns for: those of opened apps.
+/// What the menu of a row offers for what is selected (`system.md` 10.6).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Offer {
+    pub(crate) target: Target,
+    /// What "End task and everything it started" ends: the processes that it started, and those
+    /// that these started, the last started first; then the target. `None` if it started nothing.
+    pub(crate) tree: Option<Target>,
+    /// The processes whose efficiency mode can be changed from here.
+    pub(crate) eco: Vec<ProcId>,
+    /// The entry turns efficiency mode on; off if all of them have it already.
+    pub(crate) eco_on: bool,
+    /// The program file of the app, or of the process.
+    pub(crate) file: Option<Arc<str>>,
+    /// The name and the PID, with a tab between them.
+    pub(crate) copy: String,
+}
+
+pub(crate) fn offer(snapshot: Option<&Snapshot>, selected: RowRef, texts: &Texts) -> Option<Offer> {
+    let target = target(snapshot, selected, texts)?;
+    let snapshot = snapshot?;
+    let procs = snapshot.procs.data.value()?;
+    let apps = snapshot.apps.data.value()?;
+    let lead = *target.ids.last()?;
+
+    let mut children: HashMap<ProcId, Vec<ProcId>> = HashMap::new();
+    for row in &procs.rows {
+        if let Some(parent) = row.parent {
+            children.entry(parent).or_default().push(row.id);
+        }
+    }
+    let mut started: Vec<ProcId> = Vec::new();
+    let mut next = target.ids.clone();
+    while let Some(id) = next.pop() {
+        for child in children.get(&id).into_iter().flatten() {
+            if !target.ids.contains(child) && !started.contains(child) {
+                started.push(*child);
+                next.push(*child);
+            }
+        }
+    }
+    let tree = (!started.is_empty()).then(|| {
+        started.reverse();
+        Target {
+            ids: started
+                .into_iter()
+                .chain(target.ids.iter().copied())
+                .collect(),
+            ..target.clone()
+        }
+    });
+
+    let windows = |row: &ProcRow| {
+        apps.group(row.group)
+            .is_none_or(|group| group.section == Section::Windows)
+    };
+    let eco: Vec<&ProcRow> = target
+        .ids
+        .iter()
+        .filter_map(|id| procs.get(*id))
+        .filter(|row| {
+            row.class == ProcClass::Program && row.critical == Sig::Value(false) && !windows(row)
+        })
+        .collect();
+    // Only what is known counts: efficiency mode is read for the rows on the screen.
+    let known: Vec<Eco> = eco
+        .iter()
+        .filter_map(|row| row.eco.value().copied())
+        .collect();
+    let eco_on = known.is_empty() || known.iter().any(|eco| *eco != Eco::EfficiencyMode);
+    let file = procs
+        .get(lead)
+        .and_then(|row| row.slow.as_ref())
+        .and_then(|slow| slow.path.value().cloned());
+    let copy = format!("{}\t{}", target.name, lead.pid);
+    Some(Offer {
+        eco: eco.iter().map(|row| row.id).collect(),
+        eco_on,
+        file,
+        copy,
+        tree,
+        target,
+    })
+}
+
+/// The processes that the table needs the expensive columns for: those of opened apps, and the
+/// one that gives the selected app its name, for its program file.
 pub(crate) fn shown(snapshot: Option<&Snapshot>, view: &View) -> Vec<ProcId> {
     let Some(apps) = snapshot.and_then(|snapshot| snapshot.apps.data.value()) else {
         return Vec::new();
+    };
+    let selected = match view.selected {
+        Some(RowRef::App(id)) => apps.group(id).map(|group| group.lead),
+        Some(RowRef::Process(id)) => Some(id),
+        None => None,
     };
     view.open
         .iter()
         .filter_map(|id| apps.group(*id))
         .flat_map(|group| group.members.iter().copied())
+        .chain(selected)
         .collect()
 }
 

@@ -6,8 +6,9 @@ use crate::{
     theme::{Palette, Tokens, TypeRole},
 };
 use gpui_kit::{
-    Context, FontWeight, HighlightStyle, InteractiveElement as _, IntoElement, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, StyledText, UnderlineStyle,
+    Context, FontWeight, HighlightStyle, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, StyledText, UnderlineStyle,
+    Window, canvas,
     component::{h_flex, v_flex},
     div, px, uniform_list,
 };
@@ -28,7 +29,7 @@ const NARROW: f32 = 80.;
 /// The box of a number in the sorted column.
 const NUMBER: f32 = 80.;
 /// The margins at the start and the end (`system.md` 5.4).
-const M: f32 = 48.;
+pub(super) const M: f32 = 48.;
 const R: f32 = 40.;
 
 fn text(role: TypeRole) -> gpui_kit::Div {
@@ -44,6 +45,21 @@ impl MainView {
     pub(super) fn show(&mut self, page: Page) {
         self.page = page;
         self.demand();
+    }
+
+    /// Opens a page from the list or the keys. Its content gets the keyboard.
+    pub(super) fn open_page(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        self.show(page);
+        let _ = self.close_menu(window, cx);
+        window.focus(
+            if page == Page::Processes {
+                &self.table_focus
+            } else {
+                &self.focus
+            },
+            cx,
+        );
+        cx.notify();
     }
 
     pub(super) fn demand(&self) {
@@ -110,9 +126,8 @@ impl MainView {
                         gpui_kit::transparent_black()
                     }))
                     .child(word)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.show(page);
-                        cx.notify();
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.open_page(page, window, cx);
                     }))
             }))
     }
@@ -143,6 +158,9 @@ impl MainView {
                 .into_any_element();
         };
         let table = Rc::new(table);
+        // The selected row tells where it is drawn this time; until then nobody knows.
+        self.row_bounds.set(None);
+        let row_bounds = self.row_bounds.clone();
         let heads = h_flex()
             .w_full()
             .h(px(56.))
@@ -221,7 +239,13 @@ impl MainView {
                 .map(|at| {
                     let row = &rows_table.rows[at];
                     let id = row.id;
-                    let view = view.clone();
+                    let (view, menu_view) = (view.clone(), view.clone());
+                    let drawn = row.selected.then(|| {
+                        let bounds = row_bounds.clone();
+                        canvas(move |at, _, _| bounds.set(Some(at)), |_, _, _, _| {})
+                            .absolute()
+                            .size_full()
+                    });
                     let name = match row.kind {
                         Kind::Section => text(body).font_weight(body.strong).child(format!(
                             "{} {}",
@@ -302,6 +326,7 @@ impl MainView {
                         .pr(px(R))
                         .when_row_selected(row.selected, palette)
                         .when_section(row.kind == Kind::Section, palette)
+                        .children(drawn)
                         .child(h_flex().flex_1().min_w_0().overflow_hidden().child(name))
                         .children(cells)
                         .on_click(move |_, window, cx| {
@@ -310,6 +335,17 @@ impl MainView {
                                 if let Some(id) = id {
                                     this.choose(id);
                                     cx.notify();
+                                }
+                            });
+                        })
+                        .on_mouse_down(MouseButton::Right, move |event, window, cx| {
+                            let _ = menu_view.update(cx, |this, cx| {
+                                window.focus(&this.table_focus, cx);
+                                if let Some(id) = id {
+                                    if this.table.selected != Some(id) {
+                                        this.select(Some(id));
+                                    }
+                                    this.open_menu(event.position, window, cx);
                                 }
                             });
                         })
@@ -362,6 +398,7 @@ impl MainView {
             .on_action(cx.listener(Self::shut))
             .on_action(cx.listener(Self::end_task))
             .on_action(cx.listener(Self::copy))
+            .on_action(cx.listener(Self::menu_from_keys))
             .on_key_down(cx.listener(Self::type_into_filter))
             .child(
                 text(title)
@@ -429,11 +466,9 @@ impl MainView {
             } else {
                 button("end", word("processes-end"), end.is_some(), false, palette)
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.question = end.clone();
-                        if this.question.is_some() {
-                            window.focus(&this.question_focus, cx);
+                        if let Some(end) = end.clone() {
+                            this.ask_before_end(end, window, cx);
                         }
-                        cx.notify();
                     }))
                     .into_any_element()
             })
@@ -558,8 +593,14 @@ impl MainView {
             .then(|| self.texts.text("end-failed", &[("app", app)]))
             .flatten();
         if failed == 0 {
-            self.table.selected = None;
+            self.select(None);
         }
+    }
+
+    /// Selects a row, or none. The probe reads the program file of the selected one.
+    pub(super) fn select(&mut self, id: Option<RowRef>) {
+        self.table.selected = id;
+        self.demand();
     }
 
     /// What the search field holds now. Typing on another page opens Processes; the selection stays
@@ -574,7 +615,7 @@ impl MainView {
             let shown = processes::table(snapshot.as_deref(), &self.table, &self.texts)
                 .is_some_and(|table| table.rows.iter().any(|row| row.id == Some(selected)));
             if !shown {
-                self.table.selected = None;
+                self.select(None);
             }
         }
         cx.notify();
@@ -587,9 +628,8 @@ impl MainView {
             && !self.table.open.remove(&group)
         {
             self.table.open.insert(group);
-            self.demand();
         }
-        self.table.selected = Some(id);
+        self.select(Some(id));
     }
 }
 

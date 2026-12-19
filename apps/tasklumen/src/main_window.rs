@@ -15,8 +15,8 @@ use tasklumen_probe::{LocalActions, StartInfo};
 use tasklumen_ui::{
     MainView, Started, Texts,
     gpui_kit::{
-        self, App, AppContext as _, AsyncApp, Bounds, GraphicalEnvironment, Task, TitlebarOptions,
-        WindowBounds, WindowOptions, WindowingRequest, px, size,
+        self, AnyWindowHandle, App, AppContext as _, AsyncApp, Bounds, GraphicalEnvironment,
+        Keystroke, Task, TitlebarOptions, WindowBounds, WindowOptions, WindowingRequest, px, size,
     },
 };
 
@@ -88,7 +88,10 @@ pub(crate) async fn open(args: Args, probe: Source, cx: &mut AsyncApp) -> anyhow
             view
         })
     });
-    window.await?;
+    let window = window.await?;
+    if let Some(keys) = args.demo_keys.filter(|_| args.demo.is_some()) {
+        press(window.0, keys, cx).await;
+    }
     if args.startup_bench {
         report(cx).await;
         cx.update(|cx| cx.quit());
@@ -116,6 +119,28 @@ fn options(args: Args, cx: &App) -> WindowOptions {
         // A measurement does not take the keyboard away from whoever is using the PC.
         focus: !args.startup_bench,
         ..Default::default()
+    }
+}
+
+/// The keys of `--demo-keys`, one every 400 ms, after the data of the story is on the screen.
+async fn press(window: AnyWindowHandle, keys: &'static str, cx: &mut AsyncApp) {
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(30) && !marks::was_reached(Mark::GateFrame) {
+        cx.background_executor()
+            .timer(Duration::from_millis(50))
+            .await;
+    }
+    for key in keys.split_whitespace() {
+        cx.background_executor()
+            .timer(Duration::from_millis(400))
+            .await;
+        let Ok(keystroke) = Keystroke::parse(key) else {
+            eprintln!("--demo-keys: {key} is not a key");
+            continue;
+        };
+        let _ = cx.update_window(window, |_, window, cx| {
+            window.dispatch_keystroke(keystroke, cx);
+        });
     }
 }
 

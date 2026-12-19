@@ -1,12 +1,16 @@
 //! What the window does to other programs after a click of the user (`system.md` 10.2). It runs
 //! with the rights of the user, so Windows refuses what belongs to others or to Windows itself.
 
-use crate::win::{Process, desktop::Window, own_process, refused};
+use crate::win::{Process, desktop::Window, own_process, refused, windows_folder};
+use std::{os::windows::process::CommandExt as _, path::Path, process::Command};
 use tasklumen_core::model::{Actions, ProcId, Refused};
 use windows::Win32::{
     Foundation::{LPARAM, WAIT_OBJECT_0, WPARAM},
     System::Threading::{
-        PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, TerminateProcess, WaitForSingleObject,
+        IDLE_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS, PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE,
+        PROCESS_SET_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, ProcessPowerThrottling,
+        SetPriorityClass, SetProcessInformation, TerminateProcess, WaitForSingleObject,
     },
     UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE},
 };
@@ -68,6 +72,59 @@ impl Actions for LocalActions {
         }
         // SAFETY: the handle is open and has the right to end the process.
         unsafe { TerminateProcess(process.raw(), 1) }.map_err(|error| refused(&error))
+    }
+
+    fn efficiency(&self, id: ProcId, on: bool) -> Result<(), Refused> {
+        let process = Process::open_same(id, PROCESS_SET_INFORMATION | PROCESS_SYNCHRONIZE)
+            .map_err(|error| refused(&error))?;
+        // SAFETY: the handle is open and may be waited for; nothing is waited.
+        if unsafe { WaitForSingleObject(process.raw(), 0) } == WAIT_OBJECT_0 {
+            return Err(Refused::Ended);
+        }
+        if process.is_critical().unwrap_or(true) {
+            return Err(Refused::AccessDenied);
+        }
+        let state = PROCESS_POWER_THROTTLING_STATE {
+            Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+            ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+            StateMask: if on {
+                PROCESS_POWER_THROTTLING_EXECUTION_SPEED
+            } else {
+                0
+            },
+        };
+        // SAFETY: the handle is open with the right to change the process; Windows reads one
+        // value of exactly the size that is given, while the call lasts.
+        unsafe {
+            SetProcessInformation(
+                process.raw(),
+                ProcessPowerThrottling,
+                (&raw const state).cast(),
+                size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32,
+            )
+        }
+        .map_err(|error| refused(&error))?;
+        let class = if on {
+            IDLE_PRIORITY_CLASS
+        } else {
+            NORMAL_PRIORITY_CLASS
+        };
+        // SAFETY: the handle is open with the right to change the process.
+        unsafe { SetPriorityClass(process.raw(), class) }.map_err(|error| refused(&error))
+    }
+
+    fn show_file(&self, path: &str) -> Result<(), Refused> {
+        // Only a whole path of a file that is there. A name cannot hold a quotation mark, so the
+        // path cannot leave the quotes around it.
+        let file = Path::new(path);
+        if !file.is_absolute() || path.contains('"') || !file.is_file() {
+            return Err(Refused::NotFound);
+        }
+        Command::new(Path::new(windows_folder()).join("explorer.exe"))
+            .raw_arg(format!("/select,\"{path}\""))
+            .spawn()
+            .map(drop)
+            .map_err(|error| Refused::Failed(error.raw_os_error().unwrap_or(0) as u32))
     }
 }
 

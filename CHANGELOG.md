@@ -20,7 +20,8 @@ Nothing has been released yet.
   column with bars, the app of the finding lit, and an app's processes one click away.
 - `--page processes` opens the window on Processes.
 - On Processes, "Ask to close" and "End task" for the selected app or process. "End task" asks first,
-  with the way that loses nothing as the main button. Parts of Windows are not ended from here.
+  with the way that loses nothing as the main button. For a part of Windows the button row shows
+  why it stays; the menu and Delete still ask, with a warning of what Windows may do.
 - The window has its own title bar: the finding in a few words, which leads to Now, the search
   field and the buttons of Windows. Ctrl+F or typing filters Processes by name, publisher or PID;
   Esc clears it.
@@ -29,3 +30,7 @@ Nothing has been released yet.
   opens an app, the arrow to the left closes it; letters start the filter; Delete asks before
   "End task"; Ctrl+C copies the name and the PID. In the question, Enter presses the button that
   loses nothing and Esc closes it. Ctrl+Tab and Ctrl+Shift+Tab turn the pages.
+- A menu on each row of Processes, from a right click or Shift+F10: "Ask to close", "End task", "End
+  task and everything it started", efficiency mode on or off, "Open file location" and "Copy name
+  and PID". What cannot be done for the row is greyed out, not hidden.
+- `--demo-keys "down shift-f10"` presses keys in a demo by itself, for pictures of what they open.

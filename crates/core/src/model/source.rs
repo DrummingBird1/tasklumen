@@ -47,6 +47,13 @@ pub trait Actions: Send + Sync {
 
     /// Ends this process at once. A process that Windows needs is refused.
     fn end(&self, id: ProcId) -> Result<(), Refused>;
+
+    /// Turns efficiency mode on or off, as Windows Task Manager does: Windows saves power on the
+    /// process, and it gets the lowest priority. Off gives it the normal priority again.
+    fn efficiency(&self, id: ProcId, on: bool) -> Result<(), Refused>;
+
+    /// Opens File Explorer in the folder of this file, with the file selected.
+    fn show_file(&self, path: &str) -> Result<(), Refused>;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

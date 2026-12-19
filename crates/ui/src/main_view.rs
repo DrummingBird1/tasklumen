@@ -61,6 +61,11 @@ pub struct MainView {
     table_focus: FocusHandle,
     /// The question before a task is ended: Enter presses its main button.
     question_focus: FocusHandle,
+    /// The menu of a row, while it is open, and its keys.
+    menu: Option<menu::Open>,
+    menu_focus: FocusHandle,
+    /// Where the selected row was drawn last.
+    row_bounds: menu::RowBounds,
     /// Keeps the row with the focus in view.
     scroll: UniformListScrollHandle,
     _news: Task<()>,
@@ -71,6 +76,7 @@ pub struct MainView {
 pub(crate) const KEYS: &str = "Tasklumen";
 pub(crate) const TABLE: &str = "Table";
 pub(crate) const QUESTION: &str = "Question";
+pub(crate) use menu::MENU;
 
 impl MainView {
     pub fn new(
@@ -111,8 +117,16 @@ impl MainView {
                 this.filter(value, cx);
             }
         });
-        let focus = cx.focus_handle();
-        window.focus(&focus, cx);
+        let (focus, table_focus) = (cx.focus_handle(), cx.focus_handle());
+        // The content of the first page has the keyboard: on Processes the table.
+        window.focus(
+            if started.page == Page::Processes {
+                &table_focus
+            } else {
+                &focus
+            },
+            cx,
+        );
         let view = Self {
             source,
             texts,
@@ -125,8 +139,11 @@ impl MainView {
             note: None,
             search,
             focus,
-            table_focus: cx.focus_handle(),
+            table_focus,
             question_focus: cx.focus_handle(),
+            menu: None,
+            menu_focus: cx.focus_handle(),
+            row_bounds: menu::RowBounds::default(),
             scroll: UniformListScrollHandle::new(),
             _news: news,
             _search: typed,
@@ -138,6 +155,7 @@ impl MainView {
 
 impl Render for MainView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.keep_menu(window, cx);
         let snapshot = self.source.latest();
         let snapshot = snapshot.as_deref();
         if let Some(report) = self.first_frame.take() {
@@ -208,6 +226,7 @@ impl Render for MainView {
                             .child(page),
                     ),
             )
+            .children(self.menu(&palette, cx))
     }
 }
 
@@ -631,6 +650,7 @@ fn sentence_of(view: &MainView) -> tasklumen_i18n::Sentence {
 }
 
 mod keys;
+mod menu;
 mod pages;
 mod title_bar;
 
