@@ -19,6 +19,7 @@ fn options() -> ProbeOptions {
         history: Box::new(MemStore::default()),
         speed: Speed::Normal,
         on_session_end: Box::new(|| {}),
+        on_sleep: Box::new(|| {}),
     }
 }
 

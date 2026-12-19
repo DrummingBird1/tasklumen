@@ -13,8 +13,8 @@ yet.
         └──► crates/ipc ───────────────┘  one app per user, optional service
 ```
 
-The picture shows the plan. Today the window uses `crates/core`, `crates/probe` and `crates/ipc`.
-`crates/history` works but is not connected yet, and `apps/cli` is still nearly empty.
+Today the window uses every crate in the picture. `crates/history` records, but no page shows the history
+yet, and `apps/cli` is still nearly empty.
 
 | Part | Task | May not contain |
 |---|---|---|
@@ -59,6 +59,10 @@ begins from scratch.
 **One app per user.** A second start hands its request to the running app over a pipe and ends: the
 window comes to the front with the page that was asked for. If the running app does not answer in 2 s,
 the user gets Windows Task Manager, and nothing ends the app that hangs.
+
+**One writer of the history:** the one app of the user. It opens the file only after the first frame with
+real data, on a thread of its own, and writes every minute while the window is open, every 5 minutes
+without it, and before the PC sleeps or the app ends. Measurements, demos and tests write nothing.
 
 ## Start
 

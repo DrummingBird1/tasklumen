@@ -93,6 +93,24 @@ pub(crate) fn fail() -> ! {
     end_process(NO_WINDOW)
 }
 
+/// Who ends the program.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Ending {
+    /// The user closed it.
+    User,
+    /// The user signs out, the PC shuts down, or setup replaces the program.
+    Windows,
+}
+
+/// Saves the history and ends this process, within 3 seconds (`contracts.md` C49). It runs once:
+/// whoever comes second waits until the process is gone.
+pub(crate) fn end(code: u32, by: Ending) -> ! {
+    static ENDING: Mutex<()> = Mutex::new(());
+    let _once = ENDING.lock();
+    crate::history::close(by == Ending::User, Duration::from_secs(3));
+    end_process(code)
+}
+
 /// Ends this process at once. The usual way waits for every library to finish, and a graphics
 /// driver that hangs would keep the process alive without a window.
 pub(crate) fn end_process(code: u32) -> ! {

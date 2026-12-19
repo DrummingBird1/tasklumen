@@ -17,3 +17,9 @@ pub(crate) fn before_graphics() -> anyhow::Result<()> {
 pub(crate) fn instance() -> Option<String> {
     std::env::var("TASKLUMEN_INSTANCE").ok()
 }
+
+/// The folder for the files of the user from the variable `TASKLUMEN_DATA`, so that a test never
+/// writes into the history of the user.
+pub(crate) fn data() -> Option<std::path::PathBuf> {
+    std::env::var_os("TASKLUMEN_DATA").map(Into::into)
+}

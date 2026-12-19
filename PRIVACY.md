@@ -1,7 +1,10 @@
 # Privacy
 
-**Today:** version 0.1.0-beta.1 sends nothing and stores nothing but what setup installs. History, the
-update check and crash reports come in later versions.
+**Today:** the app sends nothing. It stores one file, the history, in `%LOCALAPPDATA%\Tasklumen`, or
+next to the program in the portable version. The file holds the numbers of the PC and of each app, with
+the name of the app, and the sentences that the app showed; never file paths or user names. Version
+0.1.0-beta.1 stored nothing but what setup installs.
+The settings for the history, the update check and crash reports come in later versions.
 
 These rules apply to every release:
 

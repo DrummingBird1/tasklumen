@@ -20,6 +20,7 @@ gpui-fast-d3d11.workspace = true
 parking_lot.workspace = true
 serde_json.workspace = true
 tasklumen-core.workspace = true
+tasklumen-history.workspace = true
 tasklumen-ipc.workspace = true
 tasklumen-probe = { workspace = true, features = ["engine"] }
 tasklumen-ui.workspace = true
@@ -39,6 +40,7 @@ tasklumen-build.workspace = true
 
 [dev-dependencies]
 tasklumen-build.workspace = true
+tempfile.workspace = true
 
 [lints]
 workspace = true
