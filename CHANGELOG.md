@@ -13,6 +13,11 @@ the widget, the command palette, other languages and updates that install themse
 versions; the [roadmap](https://github.com/solvaris-studio/tasklumen/blob/main/ROADMAP.md) has the
 order.
 
+Measured on one PC with Windows 11 x64 and the release build: real data is on the screen 228 ms
+after the start (median of 10 warm starts), a page changes in 7 ms (median of 42 changes, at most
+17 ms), the open window uses 0.07% of the processor, and memory stayed at about 100 MB for 4 hours
+without growing. The release gate asks for 8 hours; that run comes before 1.0.
+
 ### Added
 
 - The window shows what the PC is doing: one sentence that says what slows it down, and the load of the
