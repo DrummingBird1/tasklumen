@@ -346,6 +346,47 @@ value-per-second = { $count } per second
 value-active = { $pct } busy
 value-uptime = { $days } days { $hours } h
 
+## Settings, the group History (system-surfaces.md 2.3). A change works at once; there is no "Save".
+
+settings-history = History
+settings-keep = Keep a history on this PC
+settings-keep-text = Names of apps and what they used. No window titles and no names of files. Nothing is sent.
+settings-keep-for = Keep for
+# $size: the size of the file, with its unit.
+settings-keep-for-text = The file is { $size } now. It is not encrypted: programs that run under your account can read it.
+settings-keep-for-no-size = It is not encrypted: programs that run under your account can read it.
+settings-days = { $days ->
+    [one] { $days } day
+   *[other] { $days } days
+}
+settings-delete = Delete history
+settings-delete-text = Deleted history cannot be brought back.
+settings-delete-off = There is no history while it is off.
+settings-deleting = The deletion is still being finished.
+settings-deleted = History deleted.
+settings-last-hour = Last hour
+settings-last-day = Last day
+settings-delete-all = Delete all
+settings-cancel = Cancel
+
+## The questions before history is deleted. "Cancel" comes first and has the focus, so Enter never deletes.
+
+ask-delete-all = Delete all history?
+ask-delete-all-text = { $days ->
+    [one] The history of the last day is removed from this PC. It cannot be brought back. Your settings stay.
+   *[other] The history of the last { $days } days is removed from this PC. It cannot be brought back. Your settings stay.
+}
+ask-delete-hour = Delete the history of the last hour?
+ask-delete-day = Delete the history of the last 24 hours?
+ask-delete-part-text = It cannot be brought back. Your settings stay.
+ask-delete-button = Delete
+ask-turn-off = Turn off the history?
+ask-turn-off-text = { $days ->
+    [one] The history of the last day is removed from this PC, and from now on nothing is kept. It cannot be brought back.
+   *[other] The history of the last { $days } days is removed from this PC, and from now on nothing is kept. It cannot be brought back.
+}
+ask-turn-off-button = Turn off
+
 ## Themes, in Settings. The names of the six further themes are names and are not translated.
 
 theme-title = Theme

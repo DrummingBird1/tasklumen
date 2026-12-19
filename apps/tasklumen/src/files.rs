@@ -4,6 +4,7 @@
 use std::{
     fs,
     path::{Path, PathBuf},
+    sync::OnceLock,
 };
 use tasklumen_ipc::{
     names::{PRODUCT, file},
@@ -11,8 +12,14 @@ use tasklumen_ipc::{
 };
 
 /// The folder for the files that this copy writes for its user. `None`: Windows did not say where
-/// programs keep their data.
+/// programs keep their data. It is chosen once; a portable copy writes a file to find out, so do
+/// not ask before the start is settled.
 pub(crate) fn folder() -> Option<PathBuf> {
+    static FOLDER: OnceLock<Option<PathBuf>> = OnceLock::new();
+    FOLDER.get_or_init(choose).clone()
+}
+
+fn choose() -> Option<PathBuf> {
     #[cfg(feature = "fault-switches")]
     if let Some(folder) = crate::faults::data() {
         return Some(folder);

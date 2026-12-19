@@ -441,7 +441,7 @@ fn page_needs(page: Page, row: Row) -> bool {
         Page::MemoryMap => row == Row::Sweep,
         Page::Ports => matches!(row, Row::Ports | Row::Sweep),
         Page::Services => row == Row::Minute,
-        Page::Now | Page::AppHistory | Page::Startup | Page::LookBack => false,
+        Page::Now | Page::AppHistory | Page::Startup | Page::LookBack | Page::Settings => false,
     }
 }
 

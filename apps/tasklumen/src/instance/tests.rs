@@ -26,8 +26,9 @@ fn a_page_comes_across_as_it_was_asked_for() {
     for page in pages {
         assert_eq!(to_wire(from_wire(page)), Some(page));
     }
-    // It needs no readings, so nobody asks a running app for it.
+    // They need no readings, so nobody asks a running app for them.
     assert_eq!(to_wire(Page::LookBack), None);
+    assert_eq!(to_wire(Page::Settings), None);
 }
 
 #[test]

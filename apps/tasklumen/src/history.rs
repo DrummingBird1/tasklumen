@@ -4,17 +4,23 @@
 //! thread of its own, because nothing before the first frame may wait for the disk (5.2). So the
 //! frames of the first moments are not kept. Only the one Tasklumen of the user writes ([C34]).
 
-use crate::{app::Args, files};
+use crate::{app::Args, files, settings};
+use parking_lot::Mutex;
 use std::{
+    fs,
+    path::PathBuf,
     sync::{
         Arc, OnceLock,
         atomic::{AtomicBool, Ordering},
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant, SystemTime},
 };
 use tasklumen_core::{
-    history::{HistorySink, UserMark},
+    history::{
+        Deletion, Erasing, HistoryControl, HistorySink, HistoryState, KEEP_DAYS, TimeRange,
+        UserMark,
+    },
     model::{Mono, ProbeSource, Snapshot, Statics},
     rules::{Frame, Verdict},
 };
@@ -67,6 +73,8 @@ pub(crate) fn wanted(args: &Args) -> bool {
 /// soon as it is open.
 pub(crate) fn settled(source: Arc<dyn ProbeSource>) {
     let work = move || {
+        // Settings shows what the user chose also when no history can be kept.
+        let wishes = settings::load().history;
         let Some(pc) = source
             .latest()
             .and_then(|snapshot| facts(&source.statics(), &snapshot))
@@ -88,12 +96,20 @@ pub(crate) fn settled(source: Arc<dyn ProbeSource>) {
                 eprintln!("The history writes at normal priority: {error}");
             }
         });
-        let Some(folder) = files::folder() else {
+        store.keep_for(wishes.keep_days);
+        let Some(file) = file() else {
             eprintln!("The history is only in memory: Windows did not say where data lie.");
             return;
         };
+        if !wishes.keep {
+            // Every time: when the user turned it off, another program may have read the file.
+            if !store.turn_off(&file, ERASE_AT_MOST) {
+                eprintln!("The file of the history is not deleted yet.");
+            }
+            return;
+        }
         // It waits for the disk, and some seconds if the file was damaged.
-        if let Err(error) = store.attach(&folder.join(FILE), may_convert()) {
+        if let Err(error) = store.attach(&file, may_convert()) {
             eprintln!("The history is only in memory: {error}");
         }
     };
@@ -124,6 +140,154 @@ fn may_convert() -> bool {
     let program = std::env::current_exe();
     let old_beside = program.is_ok_and(|program| program.with_extension("exe.old").exists());
     !setup_at_work && !old_beside
+}
+
+fn file() -> Option<PathBuf> {
+    files::folder().map(|folder| folder.join(FILE))
+}
+
+/// How long a deletion may take before the settings say that it is still being finished.
+const ERASE_AT_MOST: Duration = Duration::from_secs(30);
+/// The settings show the size of the file as it was at most this long ago.
+const SIZE_AGE: Duration = Duration::from_secs(10);
+
+/// The last deletion that the user asked for.
+static ERASING: Mutex<Erasing> = Mutex::new(Erasing::None);
+
+/// The size of the file, and when it was read. It is read on a thread of its own, because the
+/// window must not wait for the disk.
+static SIZE: Mutex<(Option<u64>, Option<Instant>)> = Mutex::new((None, None));
+
+/// What Settings changes. The settings are saved, and whatever touches the file runs on a thread
+/// of its own.
+pub(crate) struct Control;
+
+impl HistoryControl for Control {
+    fn state(&self) -> HistoryState {
+        let wishes = settings::current().history;
+        let mut erasing = *ERASING.lock();
+        if erasing != Erasing::None && STORE.get().is_some_and(|store| store.status().is_deleting) {
+            erasing = Erasing::Running;
+        }
+        HistoryState {
+            keep: wishes.keep,
+            keep_days: wishes.keep_days,
+            file_bytes: wishes.keep.then(file_size).flatten(),
+            erasing,
+        }
+    }
+
+    /// Until the settings are read, a click changes nothing.
+    fn set_keep(&self, keep: bool) {
+        if settings::current().history.keep == keep
+            || !settings::change(|settings| settings.history.keep = keep)
+        {
+            return;
+        }
+        if keep {
+            *ERASING.lock() = Erasing::None;
+            in_background("history-on", |store, file| {
+                if let Err(error) = store.attach(&file, may_convert()) {
+                    eprintln!("The history is only in memory: {error}");
+                }
+            });
+        } else {
+            // What this run holds in memory goes too, so that turning it on again brings nothing
+            // back.
+            erase(|store, file| {
+                let all = store.delete_all(ERASE_AT_MOST);
+                store.turn_off(&file, ERASE_AT_MOST) && all
+            });
+        }
+    }
+
+    fn keep_for(&self, days: u32) {
+        if !KEEP_DAYS.contains(&days)
+            || settings::current().history.keep_days == days
+            || !settings::change(|settings| settings.history.keep_days = days)
+        {
+            return;
+        }
+        if let Some(store) = STORE.get() {
+            store.keep_for(days);
+        }
+    }
+
+    fn delete(&self, what: Deletion) {
+        let now = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs().cast_signed());
+        // Up to the end of time: a row from a clock that was ahead goes too.
+        let since = move |seconds: i64| TimeRange {
+            start: now - seconds,
+            end: i64::MAX,
+        };
+        erase(move |store, _| match what {
+            Deletion::LastHour => store.delete(since(60 * 60), ERASE_AT_MOST),
+            Deletion::LastDay => store.delete(since(24 * 60 * 60), ERASE_AT_MOST),
+            Deletion::All => store.delete_all(ERASE_AT_MOST),
+        });
+    }
+}
+
+/// Runs a deletion. Until the file is really rewritten, the settings say that it is running.
+fn erase(how: impl FnOnce(&SqliteStore, PathBuf) -> bool + Send + 'static) {
+    let before = std::mem::replace(&mut *ERASING.lock(), Erasing::Running);
+    let runs = in_background("history-erase", move |store, file| {
+        if !how(store, file) {
+            eprintln!("A deletion of the history is not finished yet.");
+        }
+        // The store says itself whether something is still in the file.
+        *ERASING.lock() = Erasing::Done;
+        SIZE.lock().1 = None;
+    });
+    if !runs {
+        *ERASING.lock() = before;
+    }
+}
+
+/// `false`: there is no store, or no thread could be started.
+fn in_background(name: &str, work: impl FnOnce(&SqliteStore, PathBuf) + Send + 'static) -> bool {
+    let (Some(store), Some(file)) = (STORE.get(), file()) else {
+        return false;
+    };
+    match thread::Builder::new()
+        .name(name.into())
+        .spawn(move || work(store, file))
+    {
+        Ok(_) => true,
+        Err(error) => {
+            eprintln!("The history was not changed: {error}");
+            false
+        }
+    }
+}
+
+/// The size of the file and of the part with its newest changes, as far as it is known.
+fn file_size() -> Option<u64> {
+    let (known, read) = *SIZE.lock();
+    if read.is_none_or(|read| read.elapsed() > SIZE_AGE) {
+        // Asked again only after the next interval, also if this read takes long.
+        SIZE.lock().1 = Some(Instant::now());
+        let read = || {
+            let Some(file) = file() else {
+                return;
+            };
+            let wal = file.with_extension("db-wal");
+            let size = |path: &std::path::Path| fs::metadata(path).map(|data| data.len());
+            let bytes = size(&file)
+                .ok()
+                .map(|bytes| bytes + size(&wal).unwrap_or(0));
+            SIZE.lock().0 = bytes;
+        };
+        if let Err(error) = thread::Builder::new()
+            .name("history-size".into())
+            .spawn(read)
+        {
+            eprintln!("The size of the history is not known: {error}");
+        }
+    }
+    known
 }
 
 /// The window opened or closed.

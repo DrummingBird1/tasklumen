@@ -156,9 +156,12 @@ impl MainView {
         }
     }
 
-    /// Enter in the question: its main button, the one that loses nothing.
+    /// Enter in the question: its main button, the one that loses nothing. Before a deletion that
+    /// is "Cancel".
     pub(super) fn confirm(&mut self, _: &Confirm, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(target) = self.question.take() {
+        if self.history_ask.is_some() {
+            self.answer_about_history(false, window, cx);
+        } else if let Some(target) = self.question.take() {
             if target.closable {
                 self.ask_to_close(&target);
             }
@@ -170,6 +173,8 @@ impl MainView {
     /// Esc closes the menu or the question, then clears the filter. It never closes the window.
     pub(super) fn cancel(&mut self, _: &Cancel, window: &mut Window, cx: &mut Context<Self>) {
         if self.close_menu(window, cx) {
+        } else if self.history_ask.is_some() {
+            self.answer_about_history(false, window, cx);
         } else if self.question.take().is_some() {
             window.focus(&self.table_focus, cx);
             cx.notify();
@@ -193,10 +198,15 @@ impl MainView {
     }
 
     fn turn(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
-        if self.question.is_some() {
+        if self.question.is_some() || self.history_ask.is_some() {
             return;
         }
-        let pages: Vec<Page> = PAGES.iter().map(|(page, _)| *page).collect();
+        // Settings stands apart at the end of the list, and comes last.
+        let pages: Vec<Page> = PAGES
+            .iter()
+            .map(|(page, _)| *page)
+            .chain([Page::Settings])
+            .collect();
         let now = pages
             .iter()
             .position(|page| same(*page, self.page))

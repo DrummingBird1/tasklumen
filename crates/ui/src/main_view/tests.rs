@@ -5,6 +5,7 @@ use gpui_kit::{
     test::TestWindowExt as _,
 };
 use std::{cell::RefCell, rc::Rc, sync::Arc};
+use tasklumen_core::history::{Deletion, Erasing, NoFile};
 use tasklumen_core::model::{Mono, PerfView, ProbeSource, RowRef};
 use tasklumen_core::sim::{SimProbe, Story};
 use tasklumen_i18n::Texts;
@@ -29,8 +30,9 @@ fn open(
         utc_offset: || 0,
     };
     let texts = Arc::new(Texts::english());
+    let history = Arc::new(NoFile::default());
     let (view, cx) = cx.add_window_view(|window, cx| {
-        MainView::new(source.clone(), source, texts, started, window, cx)
+        MainView::new(source.clone(), source, history, texts, started, window, cx)
     });
     (view, cx, reports)
 }
@@ -369,6 +371,49 @@ fn letters_typed_in_the_table_start_the_filter_and_ctrl_tab_turns_the_page(
         assert_eq!(view.read(cx).table.filter, "");
         assert_eq!(view.read(cx).page, crate::Page::Now);
     });
+}
+
+#[gpui_kit::test]
+fn settings_comes_last_and_deletes_history_only_after_its_question(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    cx.update(crate::init);
+    let source = sim(Story::Calm);
+    let (view, cx, _) = open(source.clone(), cx);
+    run_until(&source, 5);
+    draw(cx);
+
+    // Before Now comes Settings, the last page.
+    cx.simulate_keystrokes("ctrl-shift-tab");
+    draw(cx);
+    let state = |cx: &mut VisualTestContext| cx.update(|_, cx| view.read(cx).history.state());
+    assert_eq!(cx.update(|_, cx| view.read(cx).page), crate::Page::Settings);
+    assert!(state(cx).keep);
+
+    // Enter and Esc in the question keep everything, and the page cannot turn meanwhile.
+    let ask = |cx: &mut VisualTestContext, ask| {
+        cx.update(|window, cx| {
+            view.update(cx, |view, cx| view.ask_about_history(ask, window, cx));
+        });
+        draw(cx);
+    };
+    ask(cx, crate::settings::Ask::Delete(Deletion::All));
+    cx.simulate_keystrokes("ctrl-tab");
+    assert_eq!(cx.update(|_, cx| view.read(cx).page), crate::Page::Settings);
+    cx.simulate_keystrokes("enter");
+    assert!(cx.update(|_, cx| view.read(cx).history_ask.is_none()));
+    ask(cx, crate::settings::Ask::TurnOff);
+    cx.simulate_keystrokes("escape");
+    assert_eq!(state(cx).erasing, Erasing::None);
+    assert!(state(cx).keep);
+
+    // Only the button that deletes does.
+    ask(cx, crate::settings::Ask::TurnOff);
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| view.answer_about_history(true, window, cx));
+    });
+    draw(cx);
+    assert!(!state(cx).keep);
+    assert_eq!(state(cx).erasing, Erasing::Done);
 }
 
 #[gpui_kit::test]

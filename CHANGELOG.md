@@ -10,8 +10,12 @@ All notable changes are listed here. The format follows
 
 - Tasklumen keeps a history of the last 30 days in `%LOCALAPPDATA%\Tasklumen\history.db`, or
   beside a portable copy. It writes once a minute while the window is open, and before the PC
-  sleeps or Tasklumen ends. The pages that show it, and the settings to change or turn it off,
-  come next.
+  sleeps or Tasklumen ends. The pages that show it come next.
+- Settings, at the bottom of the list of pages, with the group History: keep a history or not,
+  keep it for 1, 7 or 30 days, and delete the last hour, the last day or all of it. Every deletion
+  asks first, with "Cancel" as the main button, and turning the history off deletes its file. A
+  change works at once and is kept in `settings.json` beside the history. Ctrl+Tab reaches
+  Settings as the last page.
 
 ### Changed
 
