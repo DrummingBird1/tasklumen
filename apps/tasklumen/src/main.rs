@@ -17,6 +17,8 @@ mod main_window;
 #[cfg(windows)]
 mod marks;
 #[cfg(windows)]
+mod settings;
+#[cfg(windows)]
 mod startup;
 
 #[cfg(windows)]

@@ -153,47 +153,55 @@ impl MainView {
         );
     }
 
-    /// The list of pages: icon space, word, and a bar in the accent colour at the open one.
+    /// The list of pages: icon space, word, and a bar in the accent colour at the open one. Settings
+    /// stands at the bottom, after the free space (`system.md` 5.3).
     pub(super) fn pages(
         &self,
         palette: &Palette,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let tokens = Tokens::get();
-        let body = tokens.role("body");
-        let open = self.page;
+        let entry = |page: Page, id: &'static str| {
+            let body = Tokens::get().role("body");
+            let selected = same(self.page, page);
+            let word = self.texts.text(id, &[]).unwrap_or_else(|| id.to_owned());
+            h_flex()
+                .id(id)
+                .h(px(36.))
+                .px(px(10.))
+                .gap(px(12.))
+                .rounded(px(4.))
+                .cursor_pointer()
+                .font_family(body.family)
+                .text_size(body.size)
+                .font_weight(if selected { body.strong } else { body.weight })
+                .text_color(if selected { palette.ink } else { palette.ink_2 })
+                .when_selected(selected, palette)
+                .hover(|style| style.bg(palette.well))
+                .child(div().w(px(3.)).h(px(16.)).rounded(px(2.)).bg(if selected {
+                    palette.accent
+                } else {
+                    gpui_kit::transparent_black()
+                }))
+                .child(word)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.open_page(this.entry_page(page), window, cx);
+                }))
+        };
+        let list: Vec<_> = PAGES
+            .into_iter()
+            .map(|(page, id)| entry(page, id))
+            .collect();
+        let settings = entry(Page::Settings, "nav-settings");
         v_flex()
             .w(px(184.))
             .h_full()
             .pt(px(4.))
+            .pb(px(8.))
             .px(px(8.))
             .gap(px(2.))
-            .children(PAGES.into_iter().map(|(page, id)| {
-                let selected = same(open, page);
-                let word = self.texts.text(id, &[]).unwrap_or_else(|| id.to_owned());
-                h_flex()
-                    .id(id)
-                    .h(px(36.))
-                    .px(px(10.))
-                    .gap(px(12.))
-                    .rounded(px(4.))
-                    .cursor_pointer()
-                    .font_family(body.family)
-                    .text_size(body.size)
-                    .font_weight(if selected { body.strong } else { body.weight })
-                    .text_color(if selected { palette.ink } else { palette.ink_2 })
-                    .when_selected(selected, palette)
-                    .hover(|style| style.bg(palette.well))
-                    .child(div().w(px(3.)).h(px(16.)).rounded(px(2.)).bg(if selected {
-                        palette.accent
-                    } else {
-                        gpui_kit::transparent_black()
-                    }))
-                    .child(word)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.open_page(this.entry_page(page), window, cx);
-                    }))
-            }))
+            .children(list)
+            .child(div().flex_1())
+            .child(settings)
     }
 
     /// The page Processes: a sentence about what is selected, the head with the totals, the rows.
@@ -741,6 +749,16 @@ pub(super) fn button(
     main: bool,
     palette: &Palette,
 ) -> gpui_kit::Stateful<gpui_kit::Div> {
+    button_face(id, enabled, main, palette).child(label)
+}
+
+/// The same without its words, for a button that has an icon before them.
+pub(super) fn button_face(
+    id: &'static str,
+    enabled: bool,
+    main: bool,
+    palette: &Palette,
+) -> gpui_kit::Stateful<gpui_kit::Div> {
     let body = Tokens::get().role("body");
     let face = div()
         .id(id)
@@ -752,7 +770,7 @@ pub(super) fn button(
         .font_family(body.family)
         .text_size(body.size)
         .font_weight(body.strong);
-    let face = if !enabled {
+    if !enabled {
         face.border_1()
             .border_color(palette.rule)
             .text_color(palette.ink_3)
@@ -766,8 +784,7 @@ pub(super) fn button(
             .text_color(palette.ink)
             .cursor_pointer()
             .hover(|style| style.bg(palette.well))
-    };
-    face.child(label)
+    }
 }
 
 /// Small helpers that keep the drawing above readable.

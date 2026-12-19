@@ -67,6 +67,7 @@ fn page(name: &str) -> Option<Page> {
         "users" => Some(Page::Users),
         "details" => Some(Page::Details),
         "services" => Some(Page::Services),
+        "settings" => Some(Page::Settings),
         _ => None,
     }
 }

@@ -12,7 +12,10 @@ use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
-use tasklumen_core::model::{Actions, Consumer, ProbeSource};
+use tasklumen_core::{
+    history::{HistoryControl, NoFile},
+    model::{Actions, Consumer, ProbeSource},
+};
 use tasklumen_ipc::win::instance::Instance;
 use tasklumen_probe::{LocalActions, StartInfo};
 use tasklumen_ui::{
@@ -136,7 +139,14 @@ pub(crate) async fn open(
                 // The apps of the story close in the story, never on this PC.
                 Source::Demo(probe) => (probe.clone(), probe),
             };
-            let view = cx.new(|cx| MainView::new(source, actions, texts, started, window, cx));
+            // The demo and the measurements have a history only in their settings.
+            let control: Arc<dyn HistoryControl> = if keeps_history {
+                Arc::new(history::Control)
+            } else {
+                Arc::new(NoFile::default())
+            };
+            let view =
+                cx.new(|cx| MainView::new(source, actions, control, texts, started, window, cx));
             marks::reached(Mark::View);
             keep_view.replace(Some(view.clone()));
             view
@@ -233,8 +243,8 @@ async fn press(window: AnyWindowHandle, keys: &'static str, cx: &mut AsyncApp) {
     }
 }
 
-/// How often `--page-bench` turns the page: every page twice.
-const PAGE_CHANGES: usize = 14;
+/// How often `--page-bench` turns the page: every page twice, Settings included.
+const PAGE_CHANGES: usize = 16;
 
 /// Once real data is on the screen, presses Ctrl+Tab and measures the time from the key until the
 /// work of the frame that shows the next page is done, with a pause before each change so that the

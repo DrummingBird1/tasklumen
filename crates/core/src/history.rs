@@ -3,9 +3,11 @@
 //! The traits are here, with a store that lives only in memory. The store with a file is in a crate
 //! of its own.
 
+mod control;
 mod downsample;
 mod mem_store;
 
+pub use control::{Deletion, Erasing, HistoryControl, HistoryState, KEEP_DAYS, NoFile};
 pub use downsample::Downsampler;
 pub use mem_store::MemStore;
 

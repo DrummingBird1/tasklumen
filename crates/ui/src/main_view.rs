@@ -15,6 +15,7 @@ use gpui_kit::{
     div, px,
 };
 use std::sync::Arc;
+use tasklumen_core::history::HistoryControl;
 pub use tasklumen_core::model::Page;
 use tasklumen_core::model::{Actions, Consumer, PerfView, ProbeSource, Snapshot};
 use tasklumen_i18n::Texts;
@@ -87,6 +88,10 @@ pub struct MainView {
     utc_offset: fn() -> i64,
     /// The list of Startup apps, asked for when the page opens.
     startup: crate::startup_apps::Asked,
+    /// What Settings changes of the history.
+    history: Arc<dyn HistoryControl>,
+    /// The question before history is deleted.
+    history_ask: Option<crate::settings::Ask>,
     _news: Task<()>,
     _search: Subscription,
 }
@@ -101,6 +106,7 @@ impl MainView {
     pub fn new(
         source: Arc<dyn ProbeSource>,
         actions: Arc<dyn Actions>,
+        history: Arc<dyn HistoryControl>,
         texts: Arc<Texts>,
         started: Started,
         window: &mut Window,
@@ -192,6 +198,8 @@ impl MainView {
             users: crate::users::View::default(),
             utc_offset: started.utc_offset,
             startup: crate::startup_apps::Asked::default(),
+            history,
+            history_ask: None,
             _news: news,
             _search: typed,
         };
@@ -249,6 +257,7 @@ impl Render for MainView {
             Page::Users => self.users_page(snapshot, &palette, window, cx),
             Page::Details => self.details_page(snapshot, &palette, window, cx),
             Page::Services => self.services_page(snapshot, &palette, window, cx),
+            Page::Settings => self.settings_page(&palette, window, cx),
             _ => self.now_page(snapshot, &palette).into_any_element(),
         };
         v_flex()
@@ -723,6 +732,7 @@ mod menu;
 mod pages;
 mod performance;
 mod services;
+mod settings;
 mod startup_apps;
 mod title_bar;
 mod users;

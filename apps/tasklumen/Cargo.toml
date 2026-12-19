@@ -18,6 +18,7 @@ anyhow.workspace = true
 async-channel.workspace = true
 gpui-fast-d3d11.workspace = true
 parking_lot.workspace = true
+serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 tasklumen-core.workspace = true
 tasklumen-history.workspace = true

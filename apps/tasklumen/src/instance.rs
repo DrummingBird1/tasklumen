@@ -308,7 +308,7 @@ fn to_wire(page: Page) -> Option<wire::Page> {
         Page::Services => wire::Page::Services,
         Page::MemoryMap => wire::Page::MemoryMap,
         Page::Ports => wire::Page::Ports,
-        Page::LookBack => return None,
+        Page::LookBack | Page::Settings => return None,
     })
 }
 

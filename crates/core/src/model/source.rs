@@ -128,6 +128,8 @@ pub enum Page {
     Ports,
     /// What was found earlier. It comes from the history and needs no readings.
     LookBack,
+    /// Needs no readings.
+    Settings,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
