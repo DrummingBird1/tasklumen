@@ -18,6 +18,8 @@ roadmap: there is no separate project board.
   details and services
 - [x] **Setup and a portable copy**, for x64 and ARM64
 - [x] **First public beta**, 0.1.0-beta.1
+- [x] **Second beta**, 0.1.0-beta.2: a history of 30 days, with App history, Look back and its
+  settings
 
 ## Next
 

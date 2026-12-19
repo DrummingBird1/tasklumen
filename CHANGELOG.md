@@ -6,6 +6,20 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-beta.2] - 2026-12-19
+
+The second beta: a history of the last 30 days, kept only on this PC. App history and Look back
+show it, and Settings turns it off, pauses it, leaves apps out, saves a copy or deletes it. The tray,
+the command palette, other languages and updates that install themselves come in later versions; the
+[roadmap](https://github.com/solvaris-studio/tasklumen/blob/main/ROADMAP.md) has the order.
+
+Measured on one PC with Windows 11 x64 and the release build, while another program used about a
+quarter of the processor: real data is on the screen 279 ms after the start (median of 10 warm
+starts), a page changes in 5 ms (median of 108 changes, at most 40 ms), and the open window, keeping
+its history, uses 0.11% of the processor (5 minutes). In four runs right after a long build, 5 of 72
+changes of page took 52 to 127 ms. The release gate asks for 8 hours of memory without growth; that
+run comes before 1.0.
+
 ### Added
 
 - Tasklumen keeps a history of the last 30 days in `%LOCALAPPDATA%\Tasklumen\history.db`, or
