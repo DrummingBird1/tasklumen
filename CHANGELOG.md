@@ -41,3 +41,6 @@ Nothing has been released yet.
 - The page Services: every service of Windows by name, with what it does, its state, how it starts
   and its PID, and a title about the selected one. Start, Stop and Restart are shown but off until
   the Tasklumen service is connected.
+- The page Details: one row for each process with its PID, status, user, processor, memory and
+  processor time, sorted by a click on a head, with the totals above. The search field filters it
+  by name, description or PID, and End task asks first, as on Processes.

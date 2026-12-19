@@ -18,10 +18,11 @@ use tasklumen_core::model::{
 };
 
 /// The pages that are built. The others join the list when they are.
-pub(super) const PAGES: [(Page, &str); 4] = [
+pub(super) const PAGES: [(Page, &str); 5] = [
     (Page::Now, "nav-now"),
     (Page::Processes, "nav-processes"),
     (Page::Performance(PerfView::Cpu), "nav-performance"),
+    (Page::Details, "nav-details"),
     (Page::Services, "nav-services"),
 ];
 
@@ -75,7 +76,7 @@ impl MainView {
         self.show(page);
         let _ = self.close_menu(window, cx);
         window.focus(
-            if matches!(page, Page::Processes | Page::Services) {
+            if matches!(page, Page::Processes | Page::Details | Page::Services) {
                 &self.table_focus
             } else {
                 &self.focus
@@ -96,12 +97,31 @@ impl MainView {
             Page::Performance(view) => {
                 ColumnSet::of(&[Column::Name]).with(crate::performance::measure(view).column())
             }
+            Page::Details => ColumnSet::of(&[
+                Column::Name,
+                Column::Pid,
+                Column::Status,
+                Column::User,
+                Column::Description,
+                Column::Cpu,
+                Column::CpuTime,
+                Column::Memory,
+            ]),
             _ => ColumnSet::EMPTY,
         };
         let rows = match self.page {
             Page::Processes => processes::shown(self.source.latest().as_deref(), &self.table)
                 .into_iter()
                 .collect(),
+            Page::Details => crate::details::shown(
+                self.source.latest().as_deref(),
+                &self.details,
+                &self.table.filter,
+                self.details_top,
+                &self.texts,
+            )
+            .into_iter()
+            .collect(),
             _ => Default::default(),
         };
         self.source.set_demand(
@@ -507,7 +527,11 @@ impl MainView {
     }
 
     /// The question before a task is ended: one sentence, one reason, the safe way first.
-    fn question(&self, palette: &Palette, cx: &mut Context<Self>) -> Option<gpui_kit::AnyElement> {
+    pub(super) fn question(
+        &self,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui_kit::AnyElement> {
         let target = self.question.clone()?;
         let tokens = Tokens::get();
         let (title, body) = (tokens.role("title"), tokens.role("body"));
@@ -630,10 +654,16 @@ impl MainView {
         self.demand();
     }
 
-    /// What the search field holds now. Typing on another page opens Processes; the selection stays
-    /// only if its row is still in the table (`system.md` 10.7).
+    /// What the search field holds now. Typing on another page opens Processes, except on Details,
+    /// which the field searches itself; the selection stays only if its row is still in the table
+    /// (`system.md` 10.7).
     pub(super) fn filter(&mut self, value: String, cx: &mut Context<Self>) {
         self.table.filter = value;
+        if self.page == Page::Details {
+            self.demand();
+            cx.notify();
+            return;
+        }
         if !self.table.filter.trim().is_empty() && self.page != Page::Processes {
             self.show(Page::Processes);
         }

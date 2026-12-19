@@ -75,6 +75,11 @@ pub struct MainView {
     /// The service selected on Services, by the name Windows uses.
     service: Option<Arc<str>>,
     service_scroll: UniformListScrollHandle,
+    /// How Details is sorted, and the process selected in it.
+    details: crate::details::View,
+    details_scroll: UniformListScrollHandle,
+    /// The first row of Details on the screen when the demand was made.
+    details_top: usize,
     _news: Task<()>,
     _search: Subscription,
 }
@@ -133,7 +138,10 @@ impl MainView {
         let (focus, table_focus) = (cx.focus_handle(), cx.focus_handle());
         // The content of the first page has the keyboard: on Processes the table.
         window.focus(
-            if matches!(started.page, Page::Processes | Page::Services) {
+            if matches!(
+                started.page,
+                Page::Processes | Page::Details | Page::Services
+            ) {
                 &table_focus
             } else {
                 &focus
@@ -170,6 +178,9 @@ impl MainView {
             last_perf,
             service: None,
             service_scroll: UniformListScrollHandle::new(),
+            details: crate::details::View::default(),
+            details_scroll: UniformListScrollHandle::new(),
+            details_top: 0,
             _news: news,
             _search: typed,
         };
@@ -181,6 +192,9 @@ impl MainView {
 impl Render for MainView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.keep_menu(window, cx);
+        if self.page == Page::Details {
+            self.follow_details_scroll();
+        }
         let snapshot = self.source.latest();
         let snapshot = snapshot.as_deref();
         if let Some(report) = self.first_frame.take() {
@@ -217,6 +231,7 @@ impl Render for MainView {
                 .processes_page(snapshot, table, &palette, cx)
                 .into_any_element(),
             Page::Performance(view) => self.performance_page(view, snapshot, &palette, window, cx),
+            Page::Details => self.details_page(snapshot, &palette, window, cx),
             Page::Services => self.services_page(snapshot, &palette, window, cx),
             _ => self.now_page(snapshot, &palette).into_any_element(),
         };
@@ -676,6 +691,7 @@ fn sentence_of(view: &MainView) -> tasklumen_i18n::Sentence {
     now::sentence(view.source.latest().as_deref(), &view.texts)
 }
 
+mod details;
 mod keys;
 mod menu;
 mod pages;
