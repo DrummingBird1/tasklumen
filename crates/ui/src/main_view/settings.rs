@@ -71,6 +71,65 @@ fn danger(colour: gpui_kit::Hsla) -> Icon {
         .text_color(colour)
 }
 
+/// The frame of a segmented control: a rule between its choices.
+pub(super) fn segments(palette: &Palette) -> gpui_kit::Div {
+    h_flex()
+        .h(px(32.))
+        .rounded(px(4.))
+        .border_1()
+        .border_color(palette.control_edge)
+        .overflow_hidden()
+}
+
+/// One choice of it. The chosen one is in `ink` and 600 on the well, with a bar of the accent colour
+/// at its foot. One that can be chosen reacts to the pointer; the caller adds the click.
+pub(super) fn segment(
+    id: (&'static str, usize),
+    name: String,
+    chosen: bool,
+    usable: bool,
+    palette: &Palette,
+) -> gpui_kit::Stateful<gpui_kit::Div> {
+    let body = Tokens::get().role("body");
+    let face = div()
+        .id(id)
+        .relative()
+        .h_full()
+        .px(px(12.))
+        .flex()
+        .items_center()
+        .font_family(body.family)
+        .text_size(body.size)
+        .when(id.1 > 0, |face| {
+            face.border_l_1().border_color(palette.rule)
+        })
+        .font_weight(if chosen { body.strong } else { body.weight })
+        .text_color(if !usable {
+            palette.ink_off
+        } else if chosen {
+            palette.ink
+        } else {
+            palette.ink_2
+        })
+        .when(chosen && usable, |face| {
+            face.bg(palette.well).child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .h(px(3.))
+                    .bg(palette.accent),
+            )
+        })
+        .child(name);
+    if usable && !chosen {
+        face.cursor_pointer().hover(|style| style.bg(palette.well))
+    } else {
+        face
+    }
+}
+
 /// A switch without a word beside it: the name of its row says what it switches.
 fn switch(on: bool, palette: &Palette) -> gpui_kit::Stateful<gpui_kit::Div> {
     h_flex()
@@ -113,61 +172,20 @@ impl MainView {
                 cx.notify();
             }
         }));
-        let lengths = h_flex()
-            .h(px(32.))
-            .rounded(px(4.))
-            .border_1()
-            .border_color(palette.control_edge)
-            .overflow_hidden()
-            .children(
-                group
-                    .lengths
-                    .iter()
-                    .enumerate()
-                    .map(|(at, (days, name, chosen))| {
-                        let (days, chosen, usable) = (*days, *chosen, group.can_change);
-                        let face = div()
-                            .id(("settings-days", at))
-                            .relative()
-                            .h_full()
-                            .px(px(12.))
-                            .flex()
-                            .items_center()
-                            .font_family(body.family)
-                            .text_size(body.size)
-                            .when(at > 0, |face| face.border_l_1().border_color(palette.rule))
-                            .font_weight(if chosen { body.strong } else { body.weight })
-                            .text_color(if !usable {
-                                palette.ink_off
-                            } else if chosen {
-                                palette.ink
-                            } else {
-                                palette.ink_2
-                            })
-                            .when(chosen && usable, |face| {
-                                face.bg(palette.well).child(
-                                    div()
-                                        .absolute()
-                                        .left_0()
-                                        .right_0()
-                                        .bottom_0()
-                                        .h(px(3.))
-                                        .bg(palette.accent),
-                                )
-                            })
-                            .child(name.clone());
-                        if usable && !chosen {
-                            face.cursor_pointer()
-                                .hover(|style| style.bg(palette.well))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.history.keep_for(days);
-                                    cx.notify();
-                                }))
-                        } else {
-                            face
-                        }
-                    }),
-            );
+        let lengths = segments(palette).children(group.lengths.iter().enumerate().map(
+            |(at, (days, name, chosen))| {
+                let (days, chosen, usable) = (*days, *chosen, group.can_change);
+                let face = segment(("settings-days", at), name.clone(), chosen, usable, palette);
+                if usable && !chosen {
+                    face.on_click(cx.listener(move |this, _, _, cx| {
+                        this.history.keep_for(days);
+                        cx.notify();
+                    }))
+                } else {
+                    face
+                }
+            },
+        ));
         let usable = group.can_delete;
         let ask = |deletion: Deletion| {
             cx.listener(move |this: &mut Self, _, window, cx| {
@@ -280,6 +298,8 @@ impl MainView {
                 Ask::TurnOff => self.history.set_keep(false),
                 Ask::Delete(deletion) => self.history.delete(deletion),
             }
+            self.app_history.wanted = true;
+            self.ask_app_history(cx);
         }
         window.focus(&self.focus, cx);
         cx.notify();

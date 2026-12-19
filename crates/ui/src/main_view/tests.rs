@@ -5,7 +5,7 @@ use gpui_kit::{
     test::TestWindowExt as _,
 };
 use std::{cell::RefCell, rc::Rc, sync::Arc};
-use tasklumen_core::history::{Deletion, Erasing, NoFile};
+use tasklumen_core::history::{Deletion, Erasing, MemStore, NoFile};
 use tasklumen_core::model::{Mono, PerfView, ProbeSource, RowRef};
 use tasklumen_core::sim::{SimProbe, Story};
 use tasklumen_i18n::Texts;
@@ -21,6 +21,14 @@ fn open(
     source: Arc<SimProbe>,
     cx: &mut TestAppContext,
 ) -> (Entity<MainView>, &mut VisualTestContext, Reports) {
+    open_with(source, Arc::new(NoFile::default()), cx)
+}
+
+fn open_with(
+    source: Arc<SimProbe>,
+    history: Arc<NoFile>,
+    cx: &mut TestAppContext,
+) -> (Entity<MainView>, &mut VisualTestContext, Reports) {
     let reports = Reports::default();
     let (first, settled) = (reports.clone(), reports.clone());
     let started = Started {
@@ -30,7 +38,6 @@ fn open(
         utc_offset: || 0,
     };
     let texts = Arc::new(Texts::english());
-    let history = Arc::new(NoFile::default());
     let (view, cx) = cx.add_window_view(|window, cx| {
         MainView::new(source.clone(), source, history, texts, started, window, cx)
     });
@@ -196,7 +203,7 @@ fn performance_turns_with_the_pages_and_keeps_the_device_that_was_open(cx: &mut 
     draw(cx);
     cx.simulate_keystrokes("ctrl-tab");
     draw(cx);
-    assert_eq!(page(cx), crate::Page::Startup);
+    assert_eq!(page(cx), crate::Page::AppHistory);
     cx.simulate_keystrokes("ctrl-shift-tab");
     draw(cx);
     assert_eq!(page(cx), crate::Page::Performance(PerfView::Memory));
@@ -414,6 +421,61 @@ fn settings_comes_last_and_deletes_history_only_after_its_question(cx: &mut Test
     draw(cx);
     assert!(!state(cx).keep);
     assert_eq!(state(cx).erasing, Erasing::Done);
+}
+
+#[gpui_kit::test]
+fn app_history_shows_the_days_of_the_range_and_nothing_once_cleared(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    cx.update(crate::init);
+    let source = sim(Story::Calm);
+    let history = Arc::new(NoFile::with_past(MemStore::with_past(source.past())));
+    let (view, cx, _) = open_with(source.clone(), history, cx);
+    run_until(&source, 5);
+    draw(cx);
+
+    // After Performance comes App history. Its answer comes from another thread.
+    cx.simulate_keystrokes("ctrl-tab ctrl-tab ctrl-tab");
+    draw(cx);
+    assert_eq!(
+        cx.update(|_, cx| view.read(cx).page),
+        crate::Page::AppHistory
+    );
+    let shown = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let view = view.read(cx);
+            crate::app_history::page(&view.app_history, view.history.state().keep, 0, &view.texts)
+        })
+    };
+    let week = shown(cx);
+    assert!(week.rows.len() > 5, "{} rows", week.rows.len());
+    assert!(week.since.is_some());
+    assert!(week.can_clear);
+
+    cx.update(|_, cx| view.update(cx, |view, cx| view.choose_range(1, cx)));
+    draw(cx);
+    assert_eq!(cx.update(|_, cx| view.read(cx).app_history.days), 1);
+    let today = shown(cx);
+    assert!(today.rows.len() < week.rows.len() + 1 && today.ranges[0].2);
+
+    // "Clear history" asks first, then the page asks again and has nothing.
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            view.ask_about_history(crate::settings::Ask::Delete(Deletion::All), window, cx);
+        });
+    });
+    draw(cx);
+    assert_eq!(shown(cx), today, "nothing changes before the answer");
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| view.answer_about_history(true, window, cx));
+    });
+    draw(cx);
+    let cleared = shown(cx);
+    assert!(cleared.rows.is_empty());
+    assert_eq!(
+        cleared.note.as_deref(),
+        Some("Nothing recorded yet for today.")
+    );
+    assert!(!cleared.can_clear);
 }
 
 #[gpui_kit::test]

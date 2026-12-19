@@ -10,7 +10,12 @@ All notable changes are listed here. The format follows
 
 - Tasklumen keeps a history of the last 30 days in `%LOCALAPPDATA%\Tasklumen\history.db`, or
   beside a portable copy. It writes once a minute while the window is open, and before the PC
-  sleeps or Tasklumen ends. The pages that show it come next.
+  sleeps or Tasklumen ends.
+- The page App history, after Performance: what each app used today, in 7 days or in 30 days,
+  the largest first. Processor time with a ruler, what was read and written, and the network
+  where the Tasklumen service measured it. The apps after the twentieth add up in one row, and
+  the page says since when anything was recorded. "Clear history" asks first. Days begin at
+  midnight UTC, as the history keeps them. `--page history` opens it.
 - Settings, at the bottom of the list of pages, with the group History: keep a history or not,
   keep it for 1, 7 or 30 days, and delete the last hour, the last day or all of it. Every deletion
   asks first, with "Cancel" as the main button, and turning the history off deletes its file. A

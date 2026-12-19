@@ -17,8 +17,8 @@ for it, and what you can do. The numbers are one click away.
 
 - **Says what is going on.** Memory that is full, a disk that cannot keep up, a processor that slows
   down because of heat, an update in the background. When there is no clear cause, it says so.
-- **The pages of Task Manager:** processes, performance, startup apps, users, details and services.
-  App history comes with the history.
+- **The pages of Task Manager:** processes, performance, app history, startup apps, users, details
+  and services. The history of 30 days stays on your PC, and Settings turns it off or deletes it.
 - **Asks before it ends anything.** "Ask to close" comes first; "End task" says what will be lost.
 
 Tasklumen suggests and you decide: it never ends or changes anything on its own. A value it cannot read
