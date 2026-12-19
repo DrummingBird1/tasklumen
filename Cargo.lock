@@ -7090,6 +7090,7 @@ name = "tasklumen"
 version = "0.1.0-beta.1"
 dependencies = [
  "anyhow",
+ "async-channel",
  "gpui-fast-d3d11",
  "parking_lot",
  "serde_json",

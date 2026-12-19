@@ -1,5 +1,5 @@
 use crate::{
-    main_window,
+    instance, main_window,
     marks::{self, Mark},
     startup,
 };
@@ -33,11 +33,18 @@ pub(crate) struct Args {
     /// `--demo <story>`: show a simulated PC instead of this one, for pictures and videos that
     /// show nothing of the PC they were made on. The stories are those of the tests.
     pub(crate) demo: Option<Story>,
-    /// `--page processes`: the page that opens first. The tray and the launcher ask for one.
-    pub(crate) page: Page,
+    /// `--page processes`: the page that opens first. The tray and the launcher ask for one. A
+    /// second start passes it on to the running Tasklumen, which otherwise stays on its page.
+    pub(crate) page: Option<Page>,
     /// `--demo-keys "down shift-f10"`: keys that the demo presses by itself once its data is on
     /// the screen, for pictures of what they open. Only with `--demo`: it never acts on this PC.
     pub(crate) demo_keys: Option<&'static str>,
+    /// `--ready <nonce>`: the launcher waits for this event, which is set once the start is
+    /// settled.
+    pub(crate) ready: Option<Nonce>,
+    /// `--tray`: only the icon in the tray. There is no icon yet, so this only keeps a second start
+    /// from showing the window of the first one.
+    pub(crate) tray: bool,
 }
 
 /// Where the window gets its data.
@@ -86,9 +93,16 @@ impl Args {
                 parsed.self_check = true;
             } else if word == PAGE_BENCH {
                 parsed.page_bench = true;
+            } else if word == arg::TRAY {
+                parsed.tray = true;
             } else if word == PAGE {
                 if let Some(page) = args.peek().and_then(|next| page(next.to_str()?)) {
-                    parsed.page = page;
+                    parsed.page = Some(page);
+                    args.next();
+                }
+            } else if word == arg::READY {
+                parsed.ready = args.peek().and_then(|next| next.to_str()?.parse().ok());
+                if parsed.ready.is_some() {
                     args.next();
                 }
             } else if word == DEMO_KEYS {
@@ -128,6 +142,10 @@ pub(crate) fn run() {
             tasklumen_ipc::win::shell::inbox::test_replacement(nonce, Duration::from_secs(5));
         std::process::exit(i32::from(answered.is_err()));
     }
+    // A second start ends here (`contracts.md` 11). It comes before the watch of the start, because
+    // it may wait 5 seconds for the window of the first one and opens Windows Task Manager itself
+    // if that does not come.
+    let instance = instance::claim_or_hand_over(&args);
     startup::watch(if args.startup_bench || args.page_bench {
         || eprintln!("This is where Windows Task Manager would open.")
     } else {
@@ -164,7 +182,7 @@ pub(crate) fn run() {
         cx.on_app_quit(|_| -> Ready<()> { startup::end_process(0) })
             .detach();
         cx.spawn(async move |cx| {
-            if let Err(error) = main_window::open(args, probe, cx).await {
+            if let Err(error) = main_window::open(args, probe, instance, cx).await {
                 eprintln!("The window could not be opened: {error:#}");
                 startup::fail();
             }
@@ -218,7 +236,16 @@ mod tests {
             Some(super::Story::CpuHog)
         );
         assert_eq!(parse(&["--demo", "nothing"]), Args::default());
-        assert_eq!(parse(&["--page", "processes"]).page, super::Page::Processes);
+        assert_eq!(
+            parse(&["--page", "processes"]).page,
+            Some(super::Page::Processes)
+        );
+        assert_eq!(parse(&["--page", "nowhere"]).page, None);
+        // As the launcher starts the app.
+        let launched = parse(&["--ready", &nonce.to_string(), "--tray"]);
+        assert_eq!(launched.ready, Some(nonce));
+        assert!(launched.tray);
+        assert_eq!(parse(&["--ready", "x"]), Args::default());
         // Keys are pressed only in a demo.
         assert_eq!(parse(&["--demo-keys", "down"]).demo_keys, None);
         let demo = parse(&["--demo", "calm", "--demo-keys", "down shift-f10"]);

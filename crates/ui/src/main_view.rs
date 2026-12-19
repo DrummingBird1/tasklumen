@@ -294,6 +294,11 @@ impl MainView {
         self.page
     }
 
+    /// Opens a page that another program asked for, as if the user had chosen it in the list.
+    pub fn go_to(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_page(page, window, cx);
+    }
+
     /// The page Now (`system.md` 7 to 9).
     fn now_page(&self, snapshot: Option<&Snapshot>, palette: &Palette) -> impl IntoElement + use<> {
         let tokens = Tokens::get();

@@ -10,11 +10,11 @@ yet.
       window          views          types          reads Windows
         │                              ▲
         ├──► crates/history ───────────┤  30 days, one local file
-        └──► crates/ipc ───────────────┘  optional service
+        └──► crates/ipc ───────────────┘  one app per user, optional service
 ```
 
-The picture shows the plan. Today `crates/core`, `crates/probe` and `crates/history` work, but the window
-does not use them yet. `apps/cli`, `crates/i18n` and `xtask` are still nearly empty.
+The picture shows the plan. Today the window uses `crates/core`, `crates/probe` and `crates/ipc`.
+`crates/history` works but is not connected yet, and `apps/cli` is still nearly empty.
 
 | Part | Task | May not contain |
 |---|---|---|
@@ -23,11 +23,12 @@ does not use them yet. `apps/cli`, `crates/i18n` and `xtask` are still nearly em
 | `crates/probe` | reads processes, processor, memory, disks, network, graphics | views, network access |
 | `crates/history` | local history | network access |
 | `crates/i18n` (*planned*) | translations, numbers, right-to-left text | I/O |
-| `crates/ipc` (*planned*) | messages between the app, the service and the helpers | views |
+| `crates/ipc` | messages between the app, the service and the helpers; the one app of a user | views |
 | `crates/update` (*planned*) | signed updates | views |
 | `apps/tasklumen` | the app: the window; tray and widget (*planned*) | |
 | `apps/cli` (*planned*) | the `tl` command | |
-| `apps/service`, `apps/launcher`, `apps/elevate`, `apps/setup` (*planned*) | the parts with administrator rights, installed only on request | |
+| `apps/service`, `apps/launcher`, `apps/elevate` | the parts with administrator rights, installed only on request | |
+| `apps/setup` | installs, updates and removes | |
 | `apps/web-demo` (*planned*) | the views with made-up data, in the browser | |
 
 `core` has no I/O so that the rules can be tested with recorded data, and so that the app, the command
@@ -54,6 +55,10 @@ back, another thread goes on with the rest and leaves out that one disk or card.
 **Whoever asks for a task manager gets one.** If the window is not there after 5 s, or cannot open at all,
 Windows Task Manager opens instead. A start that still hangs after 30 s ends itself, so that the next one
 begins from scratch.
+
+**One app per user.** A second start hands its request to the running app over a pipe and ends: the
+window comes to the front with the page that was asked for. If the running app does not answer in 2 s,
+the user gets Windows Task Manager, and nothing ends the app that hangs.
 
 ## Start
 

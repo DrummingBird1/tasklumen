@@ -6,6 +6,18 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- There is one Tasklumen for each user. Starting it again brings the open window to the front,
+  restores it if it was minimized, and opens the page that was asked for, instead of opening a
+  second window.
+
+### Fixed
+
+- After an installation for all users, opening Tasklumen from the Start menu, or with
+  Ctrl+Shift+Esc once it replaces Windows Task Manager, also opened Windows Task Manager 5 seconds
+  later.
+
 ## [0.1.0-beta.1] - 2026-12-19
 
 The first public beta: the Now screen and six of the pages of Task Manager. App history, the tray,

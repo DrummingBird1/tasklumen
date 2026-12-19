@@ -15,6 +15,7 @@ fault-switches = ["gpui-fast-d3d11/fault-switches"]
 
 [target.'cfg(windows)'.dependencies]
 anyhow.workspace = true
+async-channel.workspace = true
 gpui-fast-d3d11.workspace = true
 parking_lot.workspace = true
 serde_json.workspace = true

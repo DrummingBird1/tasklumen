@@ -11,3 +11,9 @@ pub(crate) fn before_graphics() -> anyhow::Result<()> {
         _ => Ok(()),
     }
 }
+
+/// The name of the entry of the one Tasklumen from the variable `TASKLUMEN_INSTANCE`, so that a
+/// test never meets the Tasklumen of the user.
+pub(crate) fn instance() -> Option<String> {
+    std::env::var("TASKLUMEN_INSTANCE").ok()
+}
