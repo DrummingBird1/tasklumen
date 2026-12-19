@@ -1,5 +1,6 @@
 use crate::{
     app::{Args, Source},
+    instance,
     marks::{self, Mark},
     startup,
 };
@@ -12,13 +13,14 @@ use std::{
     time::{Duration, Instant},
 };
 use tasklumen_core::model::{Actions, Consumer, ProbeSource};
+use tasklumen_ipc::win::instance::Instance;
 use tasklumen_probe::{LocalActions, StartInfo};
 use tasklumen_ui::{
     MainView, Started, Texts,
     gpui_kit::{
         self, AnyWindowHandle, App, AppContext as _, AsyncApp, Bounds, Entity,
-        GraphicalEnvironment, Keystroke, Task, TitlebarOptions, WindowBounds, WindowOptions,
-        WindowingRequest, px, size,
+        GraphicalEnvironment, Keystroke, Task, TitlebarOptions, Window, WindowBounds,
+        WindowOptions, WindowingRequest, px, size,
     },
 };
 
@@ -40,8 +42,14 @@ fn utc_offset() -> i64 {
     -i64::from(bias) * 60
 }
 
-/// Connects to the graphics system if that was not done yet, and opens the main window.
-pub(crate) async fn open(args: Args, probe: Source, cx: &mut AsyncApp) -> anyhow::Result<()> {
+/// Connects to the graphics system if that was not done yet, and opens the main window. `instance`
+/// answers other programs once the start is settled.
+pub(crate) async fn open(
+    args: Args,
+    probe: Source,
+    instance: Option<Instance>,
+    cx: &mut AsyncApp,
+) -> anyhow::Result<()> {
     #[cfg(feature = "fault-switches")]
     crate::faults::before_graphics()?;
     let attach = cx.update(|cx| match cx.graphical_environment() {
@@ -57,19 +65,33 @@ pub(crate) async fn open(args: Args, probe: Source, cx: &mut AsyncApp) -> anyhow
     if let Some(live) = &live {
         live.before_window_opens(Consumer::Window);
     }
+    // Other programs ask for the status from a thread of their own.
+    let source: Arc<dyn ProbeSource> = match &probe {
+        Source::Live(probe) => probe.clone(),
+        Source::Demo(probe) => probe.clone(),
+    };
+    let (to_window, requests) = async_channel::unbounded();
+    let pending = instance.map(|instance| instance::Pending::new(instance, to_window));
     // The start is settled once (`contracts.md` 5.3). Only then may the probe do what would have
     // made the start slower. It writes nothing yet: there is no folder for data before the
-    // settings come.
+    // settings come. Then the launcher hears that the window is there, and other programs can
+    // reach this one.
     let settle = {
         let done = Rc::new(Cell::new(false));
+        let pending = Rc::new(RefCell::new(pending));
+        let ready = args.ready;
         move || {
-            if let Some(live) = live.as_ref().filter(|_| !done.replace(true)) {
+            if done.replace(true) {
+                return;
+            }
+            if let Some(live) = &live {
                 live.settled(StartInfo::default());
             }
+            instance::settled(ready, pending.borrow_mut().take(), source.clone());
         }
     };
     let texts = Arc::new(Texts::english());
-    let first_page = args.page;
+    let first_page = args.page.unwrap_or_default();
     // For `--page-bench`, which asks it for the page on the screen.
     let main_view = Rc::new(RefCell::new(None));
     let keep_view = main_view.clone();
@@ -81,6 +103,7 @@ pub(crate) async fn open(args: Args, probe: Source, cx: &mut AsyncApp) -> anyhow
             let hidden = settle.clone();
             window
                 .observe_window_visibility(move |visibility, _, _| {
+                    instance::set_visible(visibility.is_visible());
                     if !visibility.is_visible() {
                         startup::settled();
                         if marks::was_reached(Mark::FirstFrame) {
@@ -114,6 +137,16 @@ pub(crate) async fn open(args: Args, probe: Source, cx: &mut AsyncApp) -> anyhow
         })
     });
     let window = window.await?;
+    let main_view = main_view.take();
+    if let Some(view) = main_view.clone() {
+        let handle = window.0;
+        cx.spawn(async move |cx| {
+            while let Ok(request) = requests.recv().await {
+                let _ = cx.update_window(handle, |_, window, cx| show(request, &view, window, cx));
+            }
+        })
+        .detach();
+    }
     if let Some(keys) = args.demo_keys.filter(|_| args.demo.is_some()) {
         press(window.0, keys, cx).await;
     }
@@ -121,12 +154,32 @@ pub(crate) async fn open(args: Args, probe: Source, cx: &mut AsyncApp) -> anyhow
         report(cx).await;
         cx.update(|cx| cx.quit());
     }
-    let main_view = main_view.take();
     if let Some(view) = main_view.filter(|_| args.page_bench) {
         page_bench(window.0, view, cx).await;
         cx.update(|cx| cx.quit());
     }
     Ok(())
+}
+
+/// Another program wants to see the window: a second start, or the launcher.
+fn show(request: instance::Show, view: &Entity<MainView>, window: &mut Window, cx: &mut App) {
+    if !request.accept() {
+        return;
+    }
+    if let Some(page) = request.page {
+        view.update(cx, |view, cx| view.go_to(page, window, cx));
+    }
+    // Restores a minimized window. Windows lets it come to the front because the other program
+    // allowed that; if not, its button in the taskbar flashes.
+    window.activate_window();
+    let ready = request.ready;
+    window.on_next_frame(move |window, _| {
+        if !window.is_window_active() {
+            window.request_attention();
+        }
+        ready.into_iter().for_each(instance::tell);
+    });
+    window.refresh();
 }
 
 fn options(args: Args, cx: &App) -> WindowOptions {
