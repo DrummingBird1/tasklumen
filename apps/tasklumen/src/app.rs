@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tasklumen_core::{
     history::{HistorySink, UserMark},
-    model::{Mono, Page, ProbeSource as _, Speed},
+    model::{Mono, Page, PerfView, ProbeSource as _, Speed},
     rules::{Frame, Thresholds, Verdict},
     sim::{SimProbe, Story},
 };
@@ -51,6 +51,8 @@ fn page(name: &str) -> Option<Page> {
     match name {
         "now" => Some(Page::Now),
         "processes" => Some(Page::Processes),
+        "performance" => Some(Page::Performance(PerfView::Cpu)),
+        "memory" => Some(Page::Performance(PerfView::Memory)),
         _ => None,
     }
 }

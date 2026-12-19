@@ -11,6 +11,7 @@ pub use gpui_kit;
 mod assets;
 mod main_view;
 mod now;
+mod performance;
 mod processes;
 pub mod theme;
 

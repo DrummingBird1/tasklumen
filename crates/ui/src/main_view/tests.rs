@@ -5,7 +5,7 @@ use gpui_kit::{
     test::TestWindowExt as _,
 };
 use std::{cell::RefCell, rc::Rc, sync::Arc};
-use tasklumen_core::model::{Mono, ProbeSource, RowRef};
+use tasklumen_core::model::{Mono, PerfView, ProbeSource, RowRef};
 use tasklumen_core::sim::{SimProbe, Story};
 use tasklumen_i18n::Texts;
 
@@ -157,6 +157,46 @@ fn a_task_is_ended_only_after_its_question_and_then_leaves_the_table(cx: &mut Te
         apps.iter()
             .all(|group| texts.title(&group.title) != "Lanternfish Video")
     );
+}
+
+#[gpui_kit::test]
+fn performance_turns_with_the_pages_and_keeps_the_device_that_was_open(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    cx.update(crate::init);
+    let source = sim(Story::CpuHog);
+    let (view, cx, _) = open(source.clone(), cx);
+    run_until(&source, 40);
+    draw(cx);
+
+    cx.simulate_keystrokes("ctrl-tab ctrl-tab");
+    draw(cx);
+    let page = |cx: &mut VisualTestContext| cx.update(|_, cx| view.read(cx).page);
+    assert_eq!(page(cx), crate::Page::Performance(PerfView::Cpu));
+    // The last minute has the second that was drawn, and the chart shows it.
+    let texts = Texts::english();
+    let charts = cx.update(|_, cx| {
+        let view = view.read(cx);
+        crate::performance::charts(
+            PerfView::Cpu,
+            source.latest().as_deref(),
+            &view.recent,
+            &texts,
+        )
+    });
+    assert!(charts[0].lines[0].now.is_some());
+
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            view.open_page(crate::Page::Performance(PerfView::Memory), window, cx);
+        });
+    });
+    draw(cx);
+    cx.simulate_keystrokes("ctrl-tab");
+    draw(cx);
+    assert_eq!(page(cx), crate::Page::Now);
+    cx.simulate_keystrokes("ctrl-shift-tab");
+    draw(cx);
+    assert_eq!(page(cx), crate::Page::Performance(PerfView::Memory));
 }
 
 #[gpui_kit::test]

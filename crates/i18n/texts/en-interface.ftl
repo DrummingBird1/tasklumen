@@ -182,6 +182,7 @@ range-minute = 1 minute
 range-ten-minutes = 10 minutes
 range-hour = 1 hour
 range-day = 24 hours
+range-later = Longer times come with the history of the last 30 days.
 performance-stat = Lowest { $low }, average { $mean }, highest { $high }
 performance-busiest = Busiest right now
 performance-show-processes = Show in Processes

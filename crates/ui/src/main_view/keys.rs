@@ -1,6 +1,9 @@
 //! The keys of the window (`system.md` 14). Each one does what a click on the same thing does.
 
-use super::{MainView, pages::PAGES};
+use super::{
+    MainView,
+    pages::{PAGES, same},
+};
 use crate::{
     Cancel, Confirm, Copy, Down, EndTask, First, Last, NextPage, Open, PageDown, PageUp,
     PreviousPage, Shut, Up, processes,
@@ -196,10 +199,10 @@ impl MainView {
         let pages: Vec<Page> = PAGES.iter().map(|(page, _)| *page).collect();
         let now = pages
             .iter()
-            .position(|page| *page == self.page)
+            .position(|page| same(*page, self.page))
             .unwrap_or(0);
         let next = (now as isize + by).rem_euclid(pages.len() as isize) as usize;
-        self.open_page(pages[next], window, cx);
+        self.open_page(self.entry_page(pages[next]), window, cx);
     }
 
     /// Letters and digits typed in the table start the filter (`system.md` 10.7).

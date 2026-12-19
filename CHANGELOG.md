@@ -34,3 +34,7 @@ Nothing has been released yet.
   task and everything it started", efficiency mode on or off, "Open file location" and "Copy name
   and PID". What cannot be done for the row is greyed out, not hidden.
 - `--demo-keys "down shift-f10"` presses keys in a demo by itself, for pictures of what they open.
+- The page Performance: every processor, memory, disk, adapter and graphics card with its reading
+  and the sentence about it, the last minute as a chart with the line from which a rule counts,
+  its facts with the reason for each one that cannot be read, the busiest apps, the cores, and the
+  memory map. Only the last minute for now: the longer times come with the history.

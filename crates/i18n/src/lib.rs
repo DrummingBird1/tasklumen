@@ -74,7 +74,15 @@ impl Texts {
     /// Any message with the values of a rule: a sentence, a reason, a note, a button. Without the
     /// message, its id, so that a missing text is seen and not hidden.
     pub fn marked(&self, id: &str, args: &Args) -> Sentence {
+        self.marked_with(id, args, &[])
+    }
+
+    /// The same, with values that the page adds, such as the name of a network adapter.
+    pub fn marked_with(&self, id: &str, args: &Args, more: &[(&str, Value)]) -> Sentence {
         let mut values = FluentArgs::new();
+        for (name, value) in more {
+            values.set(*name, value.to_fluent());
+        }
         for (name, arg) in args.iter() {
             let value = match arg {
                 Arg::App { title, .. } => Value::Text(sentence::app(&self.title(title))),
