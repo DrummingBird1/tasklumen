@@ -166,7 +166,14 @@ pub(crate) fn running_time(luid: u64, engine: u32) -> Result<u64, Why> {
             .GlobalInformation
             .RunningTime
     };
-    u64::try_from(time).map_err(|_| Why::SourceFailed)
+    Ok(count(time))
+}
+
+/// The driver of an NVIDIA GeForce RTX 4070 SUPER (32.0.16.2147) began the count of its engine that
+/// draws at -1536 s, and from there it grew as it should. Only the growth between two readings is
+/// used, and that stays right when the number is read as one that wraps around.
+fn count(time: i64) -> u64 {
+    time.cast_unsigned()
 }
 
 /// Bytes in use: of the card's own memory, and of the main memory.
@@ -227,6 +234,15 @@ mod tests {
         for luid in [0, 70_295, 0xFFFF_FFFF_0000_0001, u64::MAX] {
             assert_eq!(number(parts(luid)), luid);
         }
+    }
+
+    /// Two readings of that card, 11 s apart.
+    #[test]
+    fn a_count_that_began_below_zero_still_grows() {
+        let (before, now) = (count(-15_357_304_862), count(-15_357_300_158));
+        assert_eq!(now.checked_sub(before), Some(4_704));
+        assert_eq!(count(0).checked_sub(count(-1)), None);
+        assert_eq!(count(7), 7);
     }
 
     /// Every PC has at least the card that is only a program.

@@ -17,6 +17,8 @@ All notable changes are listed here. The format follows
 - After an installation for all users, opening Tasklumen from the Start menu, or with
   Ctrl+Shift+Esc once it replaces Windows Task Manager, also opened Windows Task Manager 5 seconds
   later.
+- On a PC whose graphics card counts its busy time from below zero, such as one NVIDIA GeForce RTX
+  4070 SUPER, the load of the engine that draws was shown as missing.
 
 ## [0.1.0-beta.1] - 2026-12-19
 
