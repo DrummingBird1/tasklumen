@@ -70,6 +70,9 @@ pub struct HistoryState {
     pub file_bytes: Option<u64>,
     /// What came of the last deletion, also of the one that turning off does.
     pub erasing: Erasing,
+    /// Until when nothing is recorded, in seconds since 1970, UTC. A time that has passed means
+    /// nothing: the history goes on by itself then.
+    pub paused_until: Option<i64>,
 }
 
 impl Default for HistoryState {
@@ -79,6 +82,7 @@ impl Default for HistoryState {
             keep_days: 30,
             file_bytes: None,
             erasing: Erasing::None,
+            paused_until: None,
         }
     }
 }
@@ -115,6 +119,10 @@ pub trait HistoryControl: Send + Sync {
     fn keep_for(&self, days: u32);
 
     fn delete(&self, what: Deletion);
+
+    /// `Some`: nothing is recorded until then (`rules.md` 8), and Look back shows a gap. `None`:
+    /// the history goes on now. Ignored while the history is off.
+    fn pause(&self, until: Option<i64>);
 
     /// What every app used in the whole days that touch this time. The answer can take a moment:
     /// never ask on the thread of the window. Nothing while the history is off.
@@ -165,9 +173,28 @@ impl HistoryControl for NoFile {
                 state.erasing = Erasing::None;
             }
             state.keep = keep;
+            state.paused_until = None;
         });
         if let Some(store) = self.past.as_ref().filter(|_| !keep) {
             store.forget_all();
+            store.resume();
+        }
+    }
+
+    fn pause(&self, until: Option<i64>) {
+        let mut paused = false;
+        self.change(|state| {
+            if state.keep {
+                state.paused_until = until;
+                paused = until.is_some();
+            }
+        });
+        if let Some(store) = &self.past {
+            if paused {
+                store.pause();
+            } else {
+                store.resume();
+            }
         }
     }
 
@@ -240,6 +267,24 @@ mod tests {
         assert_eq!(control.state().erasing, Erasing::None);
         control.delete(Deletion::LastHour);
         assert_eq!(control.state().erasing, Erasing::Done);
+    }
+
+    #[test]
+    fn a_pause_holds_until_the_history_goes_on_or_is_turned_off() {
+        let control = NoFile::default();
+        control.pause(Some(1_766_003_600));
+        assert_eq!(control.state().paused_until, Some(1_766_003_600));
+        control.pause(None);
+        assert_eq!(control.state().paused_until, None);
+        control.pause(Some(1_766_003_600));
+        control.set_keep(false);
+        assert_eq!(control.state().paused_until, None);
+        control.pause(Some(1_766_003_600));
+        assert_eq!(
+            control.state().paused_until,
+            None,
+            "nothing to pause while off"
+        );
     }
 
     #[test]

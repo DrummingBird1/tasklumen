@@ -11,7 +11,7 @@ use std::{
     path::PathBuf,
     sync::{
         Arc, OnceLock,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicI64, Ordering},
     },
     thread,
     time::{Duration, Instant, SystemTime},
@@ -39,12 +39,17 @@ static STORE: OnceLock<SqliteStore> = OnceLock::new();
 /// So often the store writes: every minute with a window, every 5 minutes without one.
 static WINDOW_OPEN: AtomicBool = AtomicBool::new(true);
 
+/// Until when the user paused the history, in seconds since 1970, UTC; 0 while it is not paused.
+/// Read with every frame, so the pause ends by itself.
+static PAUSED_UNTIL: AtomicI64 = AtomicI64::new(0);
+
 /// What the probe sees goes to the store, once there is one.
 pub(crate) struct Recorder;
 
 impl HistorySink for Recorder {
     fn push(&mut self, frame: &Frame<'_>, verdict: &Verdict) {
         if let Some(store) = STORE.get() {
+            go_on_when_due(store, frame.unix_s);
             store.clone().push(frame, verdict);
         }
     }
@@ -83,6 +88,17 @@ pub(crate) fn settled(source: Arc<dyn ProbeSource>) {
             return;
         };
         let store = SqliteStore::in_memory(pc);
+        // A pause from an earlier start lasts until its end, from the first frame on.
+        match wishes.paused_until {
+            Some(until) if wishes.keep && until > now() => {
+                store.pause();
+                PAUSED_UNTIL.store(until, Ordering::Relaxed);
+            }
+            Some(_) => {
+                settings::change(|settings| settings.history.paused_until = None);
+            }
+            None => {}
+        }
         if STORE.set(store.clone()).is_err() {
             return;
         }
@@ -174,15 +190,24 @@ impl HistoryControl for Control {
             keep_days: wishes.keep_days,
             file_bytes: wishes.keep.then(file_size).flatten(),
             erasing,
+            paused_until: wishes.paused_until.filter(|_| wishes.keep),
         }
     }
 
     /// Until the settings are read, a click changes nothing.
     fn set_keep(&self, keep: bool) {
-        if settings::current().history.keep == keep
-            || !settings::change(|settings| settings.history.keep = keep)
-        {
+        let changed = |settings: &mut settings::Settings| {
+            settings.history.keep = keep;
+            settings.history.paused_until = None;
+        };
+        if settings::current().history.keep == keep || !settings::change(changed) {
             return;
+        }
+        // Off ends a pause: what stays in memory goes on.
+        if PAUSED_UNTIL.swap(0, Ordering::Relaxed) != 0
+            && let Some(store) = STORE.get()
+        {
+            store.resume();
         }
         if keep {
             *ERASING.lock() = Erasing::None;
@@ -214,9 +239,7 @@ impl HistoryControl for Control {
     }
 
     fn delete(&self, what: Deletion) {
-        let now = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .map_or(0, |since| since.as_secs().cast_signed());
+        let now = now();
         // Up to the end of time: a row from a clock that was ahead goes too.
         let since = move |seconds: i64| TimeRange {
             start: now - seconds,
@@ -227,6 +250,24 @@ impl HistoryControl for Control {
             Deletion::LastDay => store.delete(since(24 * 60 * 60), ERASE_AT_MOST),
             Deletion::All => store.delete_all(ERASE_AT_MOST),
         });
+    }
+
+    fn pause(&self, until: Option<i64>) {
+        let wishes = settings::current().history;
+        if !wishes.keep
+            || wishes.paused_until == until
+            || !settings::change(|settings| settings.history.paused_until = until)
+        {
+            return;
+        }
+        PAUSED_UNTIL.store(until.unwrap_or(0), Ordering::Relaxed);
+        if let Some(store) = STORE.get() {
+            if until.is_some() {
+                store.pause();
+            } else {
+                store.resume();
+            }
+        }
     }
 
     /// Reads the file, on the thread that asks.
@@ -255,6 +296,28 @@ impl HistoryControl for Control {
             }
             _ => LookBack::default(),
         }
+    }
+}
+
+/// Seconds since 1970, UTC.
+fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs().cast_signed())
+}
+
+/// Ends a pause whose time has come, before the frame of that moment is recorded.
+fn go_on_when_due(store: &SqliteStore, now: i64) {
+    let until = PAUSED_UNTIL.load(Ordering::Relaxed);
+    if until == 0 || now < until {
+        return;
+    }
+    if PAUSED_UNTIL
+        .compare_exchange(until, 0, Ordering::Relaxed, Ordering::Relaxed)
+        .is_ok()
+    {
+        settings::change(|settings| settings.history.paused_until = None);
+        store.resume();
     }
 }
 
@@ -371,6 +434,21 @@ mod tests {
         ] {
             assert!(!wanted(&args), "{args:?}");
         }
+    }
+
+    #[test]
+    fn a_pause_ends_with_the_frame_of_its_end() {
+        let store = SqliteStore::in_memory(PcFacts {
+            os_build: 26_100,
+            ram_mib: 16_384,
+            cpus: 8,
+        });
+        store.pause();
+        PAUSED_UNTIL.store(1_766_003_600, Ordering::Relaxed);
+        go_on_when_due(&store, 1_766_003_599);
+        assert_eq!(PAUSED_UNTIL.load(Ordering::Relaxed), 1_766_003_600);
+        go_on_when_due(&store, 1_766_003_600);
+        assert_eq!(PAUSED_UNTIL.load(Ordering::Relaxed), 0);
     }
 
     #[test]

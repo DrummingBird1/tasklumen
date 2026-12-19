@@ -211,7 +211,7 @@ fn number(value: i64) -> Value {
 }
 
 /// "14:05", in the time of this PC.
-fn clock(unix_s: i64, utc_offset_s: i64) -> String {
+pub(crate) fn clock(unix_s: i64, utc_offset_s: i64) -> String {
     let second = (unix_s + utc_offset_s).rem_euclid(DAY);
     format!("{}:{:02}", second / HOUR, second / MINUTE % 60)
 }

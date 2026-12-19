@@ -396,6 +396,20 @@ fn settings_comes_last_and_deletes_history_only_after_its_question(cx: &mut Test
     assert_eq!(cx.update(|_, cx| view.read(cx).page), crate::Page::Settings);
     assert!(state(cx).keep);
 
+    // A pause of an hour, then on again; then until tomorrow, which turning off ends.
+    let pause = |cx: &mut VisualTestContext, how| {
+        cx.update(|_, cx| view.update(cx, |view, cx| view.pause_history(how, cx)));
+        draw(cx);
+    };
+    let now = source.latest().unwrap().unix_s;
+    pause(cx, crate::settings::Pause::Hour);
+    assert_eq!(state(cx).paused_until, Some(now + 3600));
+    pause(cx, crate::settings::Pause::GoOn);
+    assert_eq!(state(cx).paused_until, None);
+    pause(cx, crate::settings::Pause::Tomorrow);
+    let until = state(cx).paused_until.unwrap();
+    assert!(until > now && until <= now + 86_400 && until % 86_400 == 0);
+
     // Enter and Esc in the question keep everything, and the page cannot turn meanwhile.
     let ask = |cx: &mut VisualTestContext, ask| {
         cx.update(|window, cx| {
@@ -421,6 +435,7 @@ fn settings_comes_last_and_deletes_history_only_after_its_question(cx: &mut Test
     draw(cx);
     assert!(!state(cx).keep);
     assert_eq!(state(cx).erasing, Erasing::Done);
+    assert_eq!(state(cx).paused_until, None);
 }
 
 #[gpui_kit::test]
