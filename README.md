@@ -6,7 +6,7 @@
 [![License: MIT or Apache-2.0](https://img.shields.io/badge/license-MIT%20or%20Apache--2.0-blue)](#license)
 ![Platform: Windows 10 and 11](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6)
 
-> **Public beta.** Version 0.1.0-beta.1 is the first one to try:
+> **Public beta.** Version 0.1.0-beta.2 is the newest one to try:
 > [download it](https://github.com/solvaris-studio/tasklumen/releases). It is not finished. The
 > [roadmap](ROADMAP.md) says what comes next.
 
