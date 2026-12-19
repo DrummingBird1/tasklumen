@@ -22,6 +22,9 @@ use tasklumen_ui::gpui_kit::{self, QuitMode, WindowingRequest};
 pub(crate) struct Args {
     /// `--startup-bench`: print when each step of the start was reached, then quit.
     pub(crate) startup_bench: bool,
+    /// `--page-bench`: once real data is on the screen, turn every page twice, print how long each
+    /// change took, then quit.
+    pub(crate) page_bench: bool,
     /// `--selfcheck`: end at once. Setup asks every program, to know that Windows lets it run.
     pub(crate) self_check: bool,
     /// `--replacement-test <nonce>`: ask Windows for its Task Manager once, see whether the
@@ -46,6 +49,7 @@ pub(crate) enum Source {
 const DEMO: &str = "--demo";
 const PAGE: &str = "--page";
 const DEMO_KEYS: &str = "--demo-keys";
+const PAGE_BENCH: &str = "--page-bench";
 
 fn page(name: &str) -> Option<Page> {
     match name {
@@ -80,6 +84,8 @@ impl Args {
                 parsed.startup_bench = true;
             } else if word == arg::SELF_CHECK {
                 parsed.self_check = true;
+            } else if word == PAGE_BENCH {
+                parsed.page_bench = true;
             } else if word == PAGE {
                 if let Some(page) = args.peek().and_then(|next| page(next.to_str()?)) {
                     parsed.page = page;
@@ -122,7 +128,7 @@ pub(crate) fn run() {
             tasklumen_ipc::win::shell::inbox::test_replacement(nonce, Duration::from_secs(5));
         std::process::exit(i32::from(answered.is_err()));
     }
-    startup::watch(if args.startup_bench {
+    startup::watch(if args.startup_bench || args.page_bench {
         || eprintln!("This is where Windows Task Manager would open.")
     } else {
         startup::open_windows_task_manager
@@ -201,6 +207,7 @@ mod tests {
         let parse = |args: &[&str]| Args::parse(args.iter().map(std::ffi::OsString::from));
         assert_eq!(parse(&["--from-a-newer-version", "x"]), Args::default());
         assert!(parse(&["--what", "--startup-bench"]).startup_bench);
+        assert!(parse(&["--page-bench"]).page_bench);
         assert!(parse(&["--selfcheck"]).self_check);
         let nonce = tasklumen_ipc::ids::Nonce([7; 16]);
         let test = parse(&["--replacement-test", &nonce.to_string()]);

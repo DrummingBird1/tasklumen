@@ -289,6 +289,11 @@ impl Render for MainView {
 }
 
 impl MainView {
+    /// The page on the screen.
+    pub fn page(&self) -> Page {
+        self.page
+    }
+
     /// The page Now (`system.md` 7 to 9).
     fn now_page(&self, snapshot: Option<&Snapshot>, palette: &Palette) -> impl IntoElement + use<> {
         let tokens = Tokens::get();

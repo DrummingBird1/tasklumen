@@ -7087,7 +7087,7 @@ checksum = "c1bbb9f3c5c463a01705937a24fdabc5047929ac764b2d5b9cf681c1f5041ed5"
 
 [[package]]
 name = "tasklumen"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "anyhow",
  "gpui-fast-d3d11",
@@ -7103,11 +7103,11 @@ dependencies = [
 
 [[package]]
 name = "tasklumen-build"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 
 [[package]]
 name = "tasklumen-cli"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -7124,7 +7124,7 @@ dependencies = [
 
 [[package]]
 name = "tasklumen-core"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "arrayvec",
  "async-channel",
@@ -7137,7 +7137,7 @@ dependencies = [
 
 [[package]]
 name = "tasklumen-elevate"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "tasklumen-build",
  "tasklumen-ipc",
@@ -7147,7 +7147,7 @@ dependencies = [
 
 [[package]]
 name = "tasklumen-history"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "log",
  "parking_lot",
@@ -7160,7 +7160,7 @@ dependencies = [
 
 [[package]]
 name = "tasklumen-i18n"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "fluent-bundle",
  "fluent-syntax",
@@ -7172,7 +7172,7 @@ dependencies = [
 
 [[package]]
 name = "tasklumen-ipc"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "bitflags 2.13.2",
  "postcard",
@@ -7185,7 +7185,7 @@ dependencies = [
 
 [[package]]
 name = "tasklumen-launcher"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "proptest",
  "tasklumen-build",
@@ -7196,7 +7196,7 @@ dependencies = [
 
 [[package]]
 name = "tasklumen-probe"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "async-channel",
  "log",
@@ -7211,7 +7211,7 @@ dependencies = [
 
 [[package]]
 name = "tasklumen-release"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -7229,7 +7229,7 @@ dependencies = [
 
 [[package]]
 name = "tasklumen-service"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "proptest",
  "tasklumen-build",
@@ -7242,7 +7242,7 @@ dependencies = [
 
 [[package]]
 name = "tasklumen-setup"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "proptest",
  "semver",
@@ -7256,7 +7256,7 @@ dependencies = [
 
 [[package]]
 name = "tasklumen-ui"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "gpui-kit",
  "serde",
@@ -7267,7 +7267,7 @@ dependencies = [
 
 [[package]]
 name = "tasklumen-update"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "ed25519-dalek",
  "proptest",
@@ -7282,7 +7282,7 @@ dependencies = [
 
 [[package]]
 name = "tasklumen-vendor-tests"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "anyhow",
  "log",
@@ -9154,7 +9154,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "anyhow",
  "clap",

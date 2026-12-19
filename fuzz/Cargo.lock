@@ -443,11 +443,11 @@ dependencies = [
 
 [[package]]
 name = "tasklumen-build"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 
 [[package]]
 name = "tasklumen-core"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "arrayvec",
  "async-channel",
@@ -469,7 +469,7 @@ dependencies = [
 
 [[package]]
 name = "tasklumen-ipc"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "bitflags",
  "postcard",
@@ -480,7 +480,7 @@ dependencies = [
 
 [[package]]
 name = "tasklumen-launcher"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "tasklumen-build",
  "tasklumen-ipc",
@@ -489,7 +489,7 @@ dependencies = [
 
 [[package]]
 name = "tasklumen-update"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "ed25519-dalek",
  "semver",

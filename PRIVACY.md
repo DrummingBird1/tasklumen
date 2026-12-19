@@ -1,6 +1,7 @@
 # Privacy
 
-**Today:** Tasklumen is in development. The code in this repository sends nothing and stores nothing.
+**Today:** version 0.1.0-beta.1 sends nothing and stores nothing but what setup installs. History, the
+update check and crash reports come in later versions.
 
 These rules apply to every release:
 

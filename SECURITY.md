@@ -11,12 +11,11 @@ Say what is affected, how to reproduce it and what an attacker could do. You wil
 
 ## Supported versions
 
-There is no release yet. After the first one, only the newest version gets security fixes.
+Only the newest version gets security fixes. While Tasklumen is in beta, that is the newest beta.
 
 ## What matters most
 
 - Gaining administrator rights through the optional service, the installer, the launcher or the updater
-  (all planned, none of them exists yet)
 - Making Tasklumen act on a process, service or file that the user did not choose
 - Installing an update that was not signed by us, or an older one
 - Anything that leaves the PC although [PRIVACY.md](PRIVACY.md) says it does not
