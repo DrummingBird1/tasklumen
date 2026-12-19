@@ -1,6 +1,7 @@
 //! Builds the programs for one kind of PC and packs them.
 //!
-//! What is made, in a new folder (`target/package/<arch>` unless another is named):
+//! What is made, in a new folder (`package/<arch>` in the folder of cargo's results, `target` or
+//! `CARGO_TARGET_DIR`, unless another is named):
 //!
 //! | File | What it is |
 //! |---|---|
@@ -50,7 +51,7 @@ pub(crate) fn command() -> Cli {
             Arg::new("out")
                 .long("out")
                 .value_parser(value_parser!(PathBuf))
-                .help("A folder that does not exist yet. Without it: target/package/<arch>"),
+                .help("A folder that does not exist yet. Without it: package/<arch> in target or CARGO_TARGET_DIR"),
         )
 }
 
@@ -125,7 +126,7 @@ pub(crate) fn run(options: &Options) -> Result<()> {
     let root = workspace()?;
     let out = match &options.out {
         Some(out) => std::path::absolute(out)?,
-        None => root.join("target").join("package").join(arch.name()),
+        None => results_folder(&root)?.join("package").join(arch.name()),
     };
     ensure!(
         !out.exists(),
@@ -136,7 +137,8 @@ pub(crate) fn run(options: &Options) -> Result<()> {
         true => ("quick", "quick"),
         false => ("release", "release-privileged"),
     };
-    let built = |profile: &str| root.join("target").join(arch.triple()).join(profile);
+    let results = results_folder(&root)?;
+    let built = |profile: &str| results.join(arch.triple()).join(profile);
 
     build(&root, arch, normal, &NORMAL, None)?;
     build(&root, arch, privileged, &PRIVILEGED, None)?;
@@ -198,6 +200,15 @@ fn workspace() -> Result<PathBuf> {
     here.parent()
         .map(Path::to_path_buf)
         .context("xtask lies in the workspace")
+}
+
+/// Where cargo puts what it builds: `CARGO_TARGET_DIR`, relative to the folder of the workspace, or
+/// `target` in it.
+fn results_folder(root: &Path) -> Result<PathBuf> {
+    Ok(match std::env::var_os("CARGO_TARGET_DIR") {
+        Some(folder) if !folder.is_empty() => std::path::absolute(root.join(folder))?,
+        _ => root.join("target"),
+    })
 }
 
 fn build(
