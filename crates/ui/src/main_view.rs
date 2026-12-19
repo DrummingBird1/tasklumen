@@ -88,7 +88,9 @@ pub struct MainView {
     utc_offset: fn() -> i64,
     /// The list of Startup apps, asked for when the page opens.
     startup: crate::startup_apps::Asked,
-    /// What Settings changes of the history.
+    /// What App history shows, asked for when the page opens.
+    app_history: crate::app_history::Asked,
+    /// What Settings changes of the history, and what App history reads of it.
     history: Arc<dyn HistoryControl>,
     /// The question before history is deleted.
     history_ask: Option<crate::settings::Ask>,
@@ -130,6 +132,7 @@ impl MainView {
                         this.recent.push(&snapshot);
                     }
                     this.take_answers();
+                    this.ask_app_history(cx);
                     cx.notify();
                 });
                 if shown.is_err() {
@@ -198,6 +201,7 @@ impl MainView {
             users: crate::users::View::default(),
             utc_offset: started.utc_offset,
             startup: crate::startup_apps::Asked::default(),
+            app_history: crate::app_history::Asked::default(),
             history,
             history_ask: None,
             _news: news,
@@ -207,6 +211,8 @@ impl MainView {
         if view.page == Page::Startup {
             view.ask_startup();
         }
+        view.app_history.wanted = true;
+        view.ask_app_history(cx);
         view
     }
 }
@@ -257,6 +263,7 @@ impl Render for MainView {
             Page::Users => self.users_page(snapshot, &palette, window, cx),
             Page::Details => self.details_page(snapshot, &palette, window, cx),
             Page::Services => self.services_page(snapshot, &palette, window, cx),
+            Page::AppHistory => self.app_history_page(&palette, window, cx),
             Page::Settings => self.settings_page(&palette, window, cx),
             _ => self.now_page(snapshot, &palette).into_any_element(),
         };
@@ -726,6 +733,7 @@ fn sentence_of(view: &MainView) -> tasklumen_i18n::Sentence {
     now::sentence(view.source.latest().as_deref(), &view.texts)
 }
 
+mod app_history;
 mod details;
 mod keys;
 mod menu;

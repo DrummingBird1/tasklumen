@@ -18,10 +18,11 @@ use tasklumen_core::model::{
 };
 
 /// The pages that are built. The others join the list when they are.
-pub(super) const PAGES: [(Page, &str); 7] = [
+pub(super) const PAGES: [(Page, &str); 8] = [
     (Page::Now, "nav-now"),
     (Page::Processes, "nav-processes"),
     (Page::Performance(PerfView::Cpu), "nav-performance"),
+    (Page::AppHistory, "nav-history"),
     (Page::Startup, "nav-startup"),
     (Page::Users, "nav-users"),
     (Page::Details, "nav-details"),
@@ -62,6 +63,10 @@ impl MainView {
         if page == Page::Startup && self.page != Page::Startup {
             self.ask_startup();
         }
+        // So is App history; until its answer comes, the last one stays.
+        if page == Page::AppHistory && self.page != Page::AppHistory {
+            self.app_history.wanted = true;
+        }
         self.page = page;
         if let Page::Performance(view) = page {
             self.last_perf = view;
@@ -80,6 +85,7 @@ impl MainView {
     /// Opens a page from the list or the keys. Its content gets the keyboard.
     pub(super) fn open_page(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         self.show(page);
+        self.ask_app_history(cx);
         let _ = self.close_menu(window, cx);
         window.focus(
             if matches!(

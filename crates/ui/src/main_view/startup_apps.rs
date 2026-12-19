@@ -36,7 +36,7 @@ fn words(role: TypeRole) -> gpui_kit::Div {
 }
 
 /// A cell of words, cut with "…"; a dash has its reason as tooltip.
-fn cell(
+pub(super) fn cell(
     id: (&'static str, usize),
     cell: &Cell,
     width: f32,

@@ -387,6 +387,45 @@ ask-turn-off-text = { $days ->
 }
 ask-turn-off-button = Turn off
 
+## App history (system-pages.md 2.1): what each app used over whole days. "Approximate" is part of the label, because the time is added up from samples.
+
+history-today = Today
+history-clear = Clear history
+history-name = Name
+history-apps = { $count ->
+    [one] { $count } app
+   *[other] { $count } apps
+}
+history-cpu = Processor time, approximate
+history-io = Read and written
+history-net = Network
+history-more = { $count ->
+    [0] Other apps and parts of Windows
+    [one] { $count } more app or part of Windows
+   *[other] { $count } more apps and parts of Windows
+}
+history-no-net = Network use cannot be read. It needs the Tasklumen service, which was not running while this app was used.
+history-net-part = Network use was measured only while the Tasklumen service ran.
+history-nothing = { $days ->
+    [1] Nothing recorded yet for today.
+   *[other] Nothing recorded yet for the last { $days } days.
+}
+history-off = There is no history while it is off. It can be turned on in Settings.
+history-since = Recorded on this PC since { $day } { $month ->
+    [1] January
+    [2] February
+    [3] March
+    [4] April
+    [5] May
+    [6] June
+    [7] July
+    [8] August
+    [9] September
+    [10] October
+    [11] November
+   *[12] December
+}. Nothing from before that is known.
+
 ## Themes, in Settings. The names of the six further themes are names and are not translated.
 
 theme-title = Theme

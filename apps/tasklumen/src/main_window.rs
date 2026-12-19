@@ -13,7 +13,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tasklumen_core::{
-    history::{HistoryControl, NoFile},
+    history::{HistoryControl, MemStore, NoFile},
     model::{Actions, Consumer, ProbeSource},
 };
 use tasklumen_ipc::win::instance::Instance;
@@ -134,16 +134,21 @@ pub(crate) async fn open(
                     settle();
                 }),
             };
+            // The demo has the 30 days of its story, and records what comes, only in memory. The
+            // measurements have a history only in their settings.
+            let control: Arc<dyn HistoryControl> = match &probe {
+                _ if keeps_history => Arc::new(history::Control),
+                Source::Demo(probe) => {
+                    let store = MemStore::with_past(probe.past());
+                    probe.record(store.clone());
+                    Arc::new(NoFile::with_past(store))
+                }
+                Source::Live(_) => Arc::new(NoFile::default()),
+            };
             let (source, actions): (Arc<dyn ProbeSource>, Arc<dyn Actions>) = match probe {
                 Source::Live(probe) => (probe, Arc::new(LocalActions)),
                 // The apps of the story close in the story, never on this PC.
                 Source::Demo(probe) => (probe.clone(), probe),
-            };
-            // The demo and the measurements have a history only in their settings.
-            let control: Arc<dyn HistoryControl> = if keeps_history {
-                Arc::new(history::Control)
-            } else {
-                Arc::new(NoFile::default())
             };
             let view =
                 cx.new(|cx| MainView::new(source, actions, control, texts, started, window, cx));
@@ -243,8 +248,8 @@ async fn press(window: AnyWindowHandle, keys: &'static str, cx: &mut AsyncApp) {
     }
 }
 
-/// How often `--page-bench` turns the page: every page twice, Settings included.
-const PAGE_CHANGES: usize = 16;
+/// How often `--page-bench` turns the page: every page twice, App history and Settings included.
+const PAGE_CHANGES: usize = 18;
 
 /// Once real data is on the screen, presses Ctrl+Tab and measures the time from the key until the
 /// work of the frame that shows the next page is done, with a pause before each change so that the

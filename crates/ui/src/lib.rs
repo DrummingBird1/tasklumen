@@ -8,6 +8,7 @@ extern crate gpui_kit as gpui;
 
 pub use gpui_kit;
 
+mod app_history;
 mod assets;
 mod details;
 mod main_view;

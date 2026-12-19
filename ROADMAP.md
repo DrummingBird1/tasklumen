@@ -21,7 +21,8 @@ roadmap: there is no separate project board.
 
 ## Next
 
-1. **History.** The last 30 days on your PC: app history, and looking back at what made the PC slow.
+1. **History.** The last 30 days on your PC: app history and its settings are there; next is
+   looking back at what made the PC slow.
 2. **More of the app.** Search for files and ports, the command palette, the tray, the widget and the
    `tl` command. Actions that are shown but off today, such as starting a service or switching a
    startup app.

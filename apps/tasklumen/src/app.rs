@@ -63,6 +63,7 @@ fn page(name: &str) -> Option<Page> {
         "processes" => Some(Page::Processes),
         "performance" => Some(Page::Performance(PerfView::Cpu)),
         "memory" => Some(Page::Performance(PerfView::Memory)),
+        "history" => Some(Page::AppHistory),
         "startup" => Some(Page::Startup),
         "users" => Some(Page::Users),
         "details" => Some(Page::Details),

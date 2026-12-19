@@ -18,8 +18,8 @@ use std::{
 };
 use tasklumen_core::{
     history::{
-        Deletion, Erasing, HistoryControl, HistorySink, HistoryState, KEEP_DAYS, TimeRange,
-        UserMark,
+        AppHistory, Deletion, Erasing, HistoryControl, HistoryRead as _, HistorySink, HistoryState,
+        KEEP_DAYS, TimeRange, UserMark,
     },
     model::{Mono, ProbeSource, Snapshot, Statics},
     rules::{Frame, Verdict},
@@ -227,6 +227,17 @@ impl HistoryControl for Control {
             Deletion::LastDay => store.delete(since(24 * 60 * 60), ERASE_AT_MOST),
             Deletion::All => store.delete_all(ERASE_AT_MOST),
         });
+    }
+
+    /// Reads the file, on the thread that asks.
+    fn apps(&self, range: TimeRange) -> AppHistory {
+        match STORE.get() {
+            Some(store) if settings::current().history.keep => AppHistory {
+                apps: store.app_totals(range),
+                since: store.recorded_since(),
+            },
+            _ => AppHistory::default(),
+        }
     }
 }
 

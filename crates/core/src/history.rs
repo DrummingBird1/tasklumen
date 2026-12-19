@@ -7,7 +7,7 @@ mod control;
 mod downsample;
 mod mem_store;
 
-pub use control::{Deletion, Erasing, HistoryControl, HistoryState, KEEP_DAYS, NoFile};
+pub use control::{AppHistory, Deletion, Erasing, HistoryControl, HistoryState, KEEP_DAYS, NoFile};
 pub use downsample::Downsampler;
 pub use mem_store::MemStore;
 
